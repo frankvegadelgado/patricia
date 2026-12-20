@@ -3,57 +3,62 @@ import Mathlib
 
 section Bundle_Semantics
 /-!
-# Cubic exact-count SAT languages and their encoding
+# MAX-CUT and monotone MAX-2SAT as languages of bit strings
 
-A clause is a list of variables, every variable is a bit string, and a clause is satisfied when
-exactly `k` of its variables are true. A formula is cubic when every variable that occurs in it
-occurs exactly three times. `cubicLang n k` is the language of the satisfiable cubic formulas
-whose clauses consist of `n` distinct variables. `cubicOneInThreeSat` is `cubicLang 3 1`.
+A variable is a bit string. An instance is a threshold `k` and a list of triples `(s, u, v)`.
+For MAX-CUT the triple `(true, u, v)` is the edge `{u, v}` and the instance asks for a
+partition of the vertices in which at least `k` edges cross. For monotone MAX-2SAT the triple
+`(true, u, v)` is the clause `(u ∨ v)`, the triple `(false, u, v)` is the clause `(¬u ∨ ¬v)`,
+and the instance asks for an assignment satisfying at least `k` clauses.
 -/
 
 namespace Patricia
 
-/-- Variable identifiers are finite bit strings. -/
+/-- Variable identifiers (vertices of the graph, variables of the formula) are bit strings. -/
 abbrev Variable := List Bool
 
-/-- A clause is a list of variables; all literals are positive. -/
-abbrev Clause := List Variable
+/-- A sign and two variables. -/
+abbrev Triple := Bool × Variable × Variable
 
-abbrev Formula := List Clause
+/-- An edge of a graph. -/
+abbrev Edge := Variable × Variable
 
-/-- A clause consists of exactly `n` distinct variables. -/
-def Clause.WellFormed (n : ℕ) (clause : Clause) : Prop :=
-  clause.length = n ∧ clause.Nodup
+/-- The number of edges whose endpoints lie on different sides of `side`. -/
+def cutSize (side : Variable → Bool) (edges : List Edge) : ℕ :=
+  edges.countP (fun e => side e.1 != side e.2)
 
-/-- The number of true variables of a clause under an assignment. -/
-def Clause.trueCount (assignment : Variable → Bool) (clause : Clause) : ℕ :=
-  clause.countP assignment
+/-- The clause `(u ∨ v)` for the sign `true` and `(¬u ∨ ¬v)` for the sign `false`. -/
+def clauseSat (assignment : Variable → Bool) (clause : Triple) : Bool :=
+  if clause.1 then assignment clause.2.1 || assignment clause.2.2
+  else !assignment clause.2.1 || !assignment clause.2.2
 
-/-- Every clause has exactly `k` true variables. -/
-def Formula.Satisfiable (k : ℕ) (formula : Formula) : Prop :=
-  ∃ assignment : Variable → Bool, ∀ clause ∈ formula, clause.trueCount assignment = k
+/-- The number of satisfied clauses. -/
+def satCount (assignment : Variable → Bool) (clauses : List Triple) : ℕ :=
+  clauses.countP (clauseSat assignment)
+
+/-- An edge as a triple. -/
+def edgeTriple (e : Edge) : Triple := (true, e.1, e.2)
+
+/-! ### Encoding -/
 
 /-- A variable is a sequence of pairs `1 b` for its bits followed by a terminating `0`. -/
 def encodeVar (var : Variable) : List Bool :=
   var.flatMap (fun bit => [true, bit]) ++ [false]
 
-/-- Consecutive groups of encoded variables form the clauses. -/
-def encodeFormula (formula : Formula) : List Bool :=
-  (formula.flatten).flatMap encodeVar
+/-- A sign as a variable. -/
+def signVar (sign : Bool) : Variable := if sign then [true] else []
 
-/-- Every variable occurring in the formula occurs exactly three times. -/
-def Formula.Cubic (formula : Formula) : Prop :=
-  ∀ v ∈ formula.flatten, formula.flatten.count v = 3
+/-- The three variables of a triple. -/
+def tripleVars (t : Triple) : List Variable := [signVar t.1, t.2.1, t.2.2]
 
-/-- Satisfiable cubic formulas of clauses with `n` distinct variables and exactly `k` true
-variables. -/
-def cubicLang (n k : ℕ) : Set (List Bool) :=
-  {bits | ∃ formula : Formula, encodeFormula formula = bits ∧
-    (∀ clause ∈ formula, clause.WellFormed n) ∧ formula.Cubic ∧ formula.Satisfiable k}
+/-- The encoding of the threshold `k` in unary followed by the triples. -/
+def encodeInstance (k : ℕ) (triples : List Triple) : List Bool :=
+  (List.replicate k true :: triples.flatMap tripleVars).flatMap encodeVar
 
-/-- Cubic monotone 1-in-3 SAT: three distinct variables per clause, every variable in exactly
-three clauses, exactly one true variable per clause. -/
-def cubicOneInThreeSat : Set (List Bool) := cubicLang 3 1
+/-- MAX-CUT: there is a partition of the vertices in which at least `k` edges cross. -/
+def maxCutLang : Set (List Bool) :=
+  {bits | ∃ (k : ℕ) (edges : List Edge), encodeInstance k (edges.map edgeTriple) = bits ∧
+    ∃ side : Variable → Bool, k ≤ cutSize side edges}
 
 /-! ### Complexity classes on bit strings -/
 
@@ -82,9 +87,46 @@ def PolyTimeManyOneReduces (source target : Set Bits) : Prop :=
 def NPComplete (language : Set Bits) : Prop :=
   InNP language ∧ ∀ source : Set Bits, InNP source → PolyTimeManyOneReduces source language
 
+/-! ### The encoding is injective -/
+
 end Patricia
 
 end Bundle_Semantics
+
+section Bundle_Reduction
+/-!
+# The reduction from MAX-CUT to the monotone MAX-2SAT family of edge clauses
+
+Every edge `{u, v}` of the graph gives the two clauses `(u ∨ v)` and `(¬u ∨ ¬v)`. If `u` and `v`
+are on different sides, both clauses are satisfied; otherwise exactly one is. So a partition with
+`k` crossing edges satisfies `|E| + k` clauses.
+-/
+
+namespace Patricia
+
+/-- The two clauses `(u ∨ v)` and `(¬u ∨ ¬v)` of every edge. -/
+def reduceClauses (edges : List Edge) : List Triple :=
+  edges.flatMap (fun e => [(true, e.1, e.2), (false, e.1, e.2)])
+
+/-- The family of monotone MAX-2SAT instances created by the reduction: the clauses are
+`reduceClauses edges` for a graph `edges`, and there is an assignment satisfying at least `m`
+of them. -/
+def edgeClauseLang : Set (List Bool) :=
+  {bits | ∃ (m : ℕ) (edges : List Edge), encodeInstance m (reduceClauses edges) = bits ∧
+    ∃ assignment : Variable → Bool, m ≤ satCount assignment (reduceClauses edges)}
+
+open Classical in
+/-- The reduction on bit strings: decode an instance of MAX-CUT, if there is one, and map it to
+the instance `(|E| + k, reduceClauses E)` of the family. Other inputs go to the instance
+`(1, [])`, which has no satisfying assignment. -/
+noncomputable def reduceBits (bits : List Bool) : List Bool :=
+  if h : ∃ (k : ℕ) (edges : List Edge), encodeInstance k (edges.map edgeTriple) = bits then
+    encodeInstance (h.choose_spec.choose.length + h.choose) (reduceClauses h.choose_spec.choose)
+  else encodeInstance 1 []
+
+end Patricia
+
+end Bundle_Reduction
 
 section Bundle_CitedResults
 /-!
@@ -93,8 +135,10 @@ section Bundle_CitedResults
 Polynomial running time is not modelled, so the facts about Turing machines enter as explicit
 hypotheses. Nothing is assumed as an axiom.
 
-* `SourceNPComplete`: cubic monotone 1-in-3 SAT is NP-complete (Schaefer 1978 for 1-in-3 SAT;
-  Moore and Robson 2001 for the cubic restriction).
+* `SourceNPComplete`: MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976).
+* `ReductionPolyTime`: the reduction `reduceBits` is computable in polynomial time.
+* `CompPolyTime`: the composition of two polynomial-time computable maps is polynomial-time
+  computable.
 * `CompPolyTimeBool`: the composition of a polynomial-time computable map with a polynomial-time
   decider is a polynomial-time decider.
 * `PSubNP`: every language in P belongs to NP.
@@ -102,8 +146,19 @@ hypotheses. Nothing is assumed as an axiom.
 
 namespace Patricia
 
-/-- Cubic monotone 1-in-3 SAT is NP-complete (Schaefer 1978; Moore and Robson 2001). -/
-def SourceNPComplete : Prop := NPComplete cubicOneInThreeSat
+/-- MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976). -/
+def SourceNPComplete : Prop := NPComplete maxCutLang
+
+/-- The map `reduceBits` is computable in polynomial time. -/
+def ReductionPolyTime : Prop :=
+  Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding reduceBits)
+
+/-- Composition of two polynomial-time computable maps. -/
+def CompPolyTime : Prop :=
+  ∀ f g : Bits → Bits,
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding f) →
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding g) →
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding (g ∘ f))
 
 /-- Composition of a polynomial-time map with a polynomial-time decider. -/
 def CompPolyTimeBool : Prop :=

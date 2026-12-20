@@ -10,74 +10,100 @@
 \title{P = NP}
 \date{December 19, 2026}
 \subjclass[2020]{68Q15, 68Q17, 68Q25}
-\keywords{Cubic monotone 1-in-3 SAT; NP-completeness; P versus NP; Lean 4}
+\keywords{MAX-CUT; monotone MAX-2SAT; NP-completeness; P versus NP; Lean 4}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Cubic monotone 1-in-3 SAT asks whether the variables of a formula can be assigned truth values so that every clause, which consists of three distinct variables and no negations, has exactly one true variable, where every variable occurs in exactly three clauses. This problem is NP-complete. Consequently, if it is in P, then P = NP. The implication is verified in Lean~4, with the NP-completeness and the facts about polynomial-time Turing machines stated as explicit hypotheses.
+MAX-CUT reduces to monotone MAX-2SAT by replacing every edge $\{u,v\}$ with the two clauses $(u\lor v)$ and $(\neg u\lor\neg v)$. The instances created in this way form a family of monotone MAX-2SAT, the edge-clause family: a formula $\Phi_G$ with both clauses for every edge of a graph $G$ and a threshold $m$, asking whether some assignment satisfies at least $m$ clauses. Consequently, if the edge-clause family is solvable in polynomial time, then $\mathrm{P}=\mathrm{NP}$. The reduction and this implication are verified in Lean~4, with the NP-completeness of MAX-CUT and the facts about polynomial-time Turing machines stated as explicit hypotheses.
 \end{abstract}
 
 \section{Definitions}\label{sec:defs}
-A \emph{clause} is a list of variables, and a \emph{formula} is a list of clauses. An assignment $\sigma$ maps variables to $\{0,1\}$. A formula is \emph{cubic} if every variable that occurs in it occurs exactly three times. Cubic monotone 1-in-3 SAT is the language of the encodings of cubic formulas whose every clause consists of three distinct variables without negations and which admit an assignment under which exactly one variable of every clause is true. A variable is a bit string; it is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$, and a formula is encoded by the concatenation of the encodings of the variables of its clauses.
+A graph is a list of edges whose endpoints are bit strings. For an assignment $\sigma$ of $\{0,1\}$ to the vertices, an edge $\{u,v\}$ \emph{crosses} the cut if $\sigma(u)\neq\sigma(v)$. MAX-CUT is the language of the pairs $(G,k)$ such that some $\sigma$ makes at least $k$ edges of $G$ cross. For a graph $G=(V,E)$, let $\Phi_G$ be the list of monotone 2-clauses that contains, for every edge $\{u,v\}\in E$, the two clauses $(u\lor v)$ and $(\neg u\lor\neg v)$, where the vertices are the variables. The \emph{edge-clause family} of monotone MAX-2SAT is the language of the pairs $(\Phi_G,m)$, where $G$ is a graph, such that some assignment satisfies at least $m$ clauses of $\Phi_G$. A variable is a bit string; it is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$. An instance is encoded by the encodings of the variables $1^k$ followed by, for every clause or edge, the variables that give its sign, $u$ and $v$.
 
-\begin{theorem}[Schaefer~\cite{schaefer1978}; Moore and Robson~\cite{moorerobson2001}]\label{thm:source}
-Cubic monotone 1-in-3 SAT is NP-complete.
+\begin{theorem}[Garey, Johnson and Stockmeyer~\cite{garey1976}]\label{thm:source}
+MAX-CUT is NP-complete.
 \end{theorem}
 
-Schaefer~\cite{schaefer1978} proved that 1-in-3 SAT without negations is NP-complete. Moore and Robson prove in Section~3.1 of~\cite{moorerobson2001} that it remains NP-complete when every variable occurs in exactly three clauses, even for planar formulas.
+\section{The reduction}\label{sec:reduction}
 
-\section{The gadget for a single clause}\label{sec:gadget}
-Let a clause $(x\lor y\lor z)$ of Cubic monotone 1-in-3 SAT be given, that is, exactly one of $x,y,z$ is true. For new variables $v_1,v_2,v_3$ define
-\[
-x=\neg v_1\wedge\neg v_2,\qquad y=\neg v_1\wedge v_3,\qquad z=\neg v_2\wedge v_3,
-\]
-and take the clauses
-\[
-(\neg x\lor\neg y\lor\neg z),\quad(\neg v_1\lor\neg v_2),\quad(\neg v_1\lor v_3),\quad(\neg v_2\lor v_3).
-\]
-
-\begin{theorem}\label{thm:gadget}
-An assignment of $v_1,v_2,v_3$ satisfies the four clauses if and only if exactly one of $x,y,z$ is true. Moreover, each of the three triples $(x,y,z)\in\{(1,0,0),(0,1,0),(0,0,1)\}$ arises from a satisfying assignment.
+\begin{theorem}\label{thm:reduction}
+For every assignment $\sigma$, the number of clauses of $\Phi_G$ satisfied by $\sigma$ equals $|E|$ plus the number of edges of $G$ that cross the cut defined by $\sigma$. Consequently, $(G,k)$ belongs to MAX-CUT if and only if $(\Phi_G,|E|+k)$ belongs to the edge-clause family.
 \end{theorem}
 
 \begin{proof}
-The assignments of $(v_1,v_2,v_3)$ are checked one by one.
-\begin{center}
-\begin{tabular}{ccc|ccc|l}
-$v_1$ & $v_2$ & $v_3$ & $x$ & $y$ & $z$ & clauses \\
-\hline
-0 & 0 & 0 & 1 & 0 & 0 & satisfied \\
-0 & 0 & 1 & 1 & 1 & 1 & $(\neg x\lor\neg y\lor\neg z)$ is violated \\
-0 & 1 & 0 & 0 & 0 & 0 & $(\neg v_2\lor v_3)$ is violated \\
-0 & 1 & 1 & 0 & 1 & 0 & satisfied \\
-1 & 0 & 0 & 0 & 0 & 0 & $(\neg v_1\lor v_3)$ is violated \\
-1 & 0 & 1 & 0 & 0 & 1 & satisfied \\
-1 & 1 & 0 & 0 & 0 & 0 & $(\neg v_1\lor\neg v_2)$ is violated \\
-1 & 1 & 1 & 0 & 0 & 0 & $(\neg v_1\lor\neg v_2)$ is violated
-\end{tabular}
-\end{center}
-The clauses are satisfied exactly in the rows in which exactly one of $x,y,z$ equals $1$, and these rows give the three triples.
+Fix an edge $\{u,v\}$. If $\sigma(u)\neq\sigma(v)$, both $(u\lor v)$ and $(\neg u\lor\neg v)$ are satisfied, which contributes $2$. If $\sigma(u)=\sigma(v)$, exactly one of them is satisfied, which contributes $1$. Summing over the edges gives $|E|$ plus the number of crossing edges. Hence some $\sigma$ has at least $k$ crossing edges if and only if some $\sigma$ satisfies at least $|E|+k$ clauses.
 \end{proof}
-
-\paragraph{Remaining step.}
-Theorem~\ref{thm:gadget} treats one clause. Every variable of Cubic monotone 1-in-3 SAT occurs in exactly three clauses, so it receives one gadget per occurrence. The remaining step is to guarantee, in polynomial time, that the three gadgets of each variable assign it the same value. A construction that guarantees this, and whose constraints are Horn clauses, reduces Cubic monotone 1-in-3 SAT to Horn-SAT. Horn-SAT belongs to P, and by Theorem~\ref{thm:main} this implies $\mathrm{P}=\mathrm{NP}$.
 
 \section{The consequence}\label{sec:main}
 \begin{theorem}\label{thm:main}
-If Cubic monotone 1-in-3 SAT belongs to P, then $\mathrm{P}=\mathrm{NP}$.
+If the edge-clause family of monotone MAX-2SAT is solvable in polynomial time, then $\mathrm{P}=\mathrm{NP}$.
 \end{theorem}
 
 \begin{proof}
-Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. By Theorem~\ref{thm:source} there is a polynomial-time computable $r$ with $x\in L$ if and only if $r(x)\in$ Cubic monotone 1-in-3 SAT. A polynomial-time decider for Cubic monotone 1-in-3 SAT applied to $r(x)$ decides $L$, and the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. By Theorem~\ref{thm:source} there is a polynomial-time computable $r$ with $x\in L$ if and only if $r(x)$ belongs to MAX-CUT. By Theorem~\ref{thm:reduction} and the polynomial-time computability of the map that sends $(G,k)$ to $(\Phi_G,|E|+k)$, the composition of this map with $r$ is a polynomial-time computable map $f$ with $x\in L$ if and only if $f(x)$ belongs to the edge-clause family. A polynomial-time decider for the edge-clause family applied to $f(x)$ decides $L$, and the composition of polynomial-time computable maps with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+\end{proof}
+
+\section{Bipartite graphs with normal and independence edges}\label{sec:bip}
+Let $G=(A\cup B,E)$ be a bipartite graph whose edge set is the disjoint union of a set $N$ of \emph{normal} edges and a set $I$ of \emph{independence} edges. A vector $x\in\mathbb{R}^{V}$ is \emph{feasible} if $0\le x_v\le 1$ for every vertex $v$, $x_u+x_v\ge 1$ for every $\{u,v\}\in N$, and $x_u+x_v=1$ for every $\{u,v\}\in I$. A feasible vector with all coordinates in $\{0,1\}$ selects the true vertices: at least one endpoint of a normal edge is true, and exactly one endpoint of an independence edge is true. For weights $w\in\mathbb{R}^{V}$ the cost of $x$ is $\sum_v w_vx_v$.
+
+\begin{theorem}\label{thm:bip}
+For every weight vector $w$ and every feasible $x$ there is a feasible $y\in\{0,1\}^{V}$ with $\sum_v w_vy_v\le\sum_v w_vx_v$. The $0/1$ vector $y$ is obtained from $x$ by at most $|V|$ rounding steps, each computed in time linear in $|V|+|E|$. In particular, if the linear program of minimizing the cost over the feasible vectors has an optimal solution, then it has an optimal solution in $\{0,1\}^{V}$.
+\end{theorem}
+
+\begin{proof}
+Let $F(x)=\{v:0<x_v<1\}$ and suppose $F(x)\neq\emptyset$. Fix $s\in\{1,-1\}$ and let $e_v=s$ for $v\in F(x)\cap A$, $e_v=-s$ for $v\in F(x)\cap B$, and $e_v=0$ for $v\notin F(x)$. Choose $s$ so that $\sum_v w_ve_v\le 0$. Let $t>0$ be the largest number such that $0\le x_v+te_v\le 1$ for every $v\in F(x)$, and let $x'=x+te$.
+
+Let $\{u,v\}$ be an edge. If $u,v\in F(x)$, then $e_u+e_v=0$ because $u$ and $v$ are on different sides, so $x'_u+x'_v=x_u+x_v$. If $u,v\notin F(x)$, nothing changes. Let $u\in F(x)$ and $v\notin F(x)$. Then $x_v\in\{0,1\}$ and $x_u+x_v\ge 1$ with $x_u<1$, hence $x_v=1$. This excludes $\{u,v\}\in I$, because $x_u+x_v=1$ would give $x_u=0$. For $\{u,v\}\in N$ we obtain $x'_u+x'_v=x'_u+1\ge 1$. Thus $x'$ is feasible.
+
+The cost of $x'$ is the cost of $x$ plus $t\sum_vw_ve_v$, which is at most the cost of $x$. By the choice of $t$, some $v\in F(x)$ has $x'_v\in\{0,1\}$, and $F(x')\subseteq F(x)$. Hence $|F(x')|<|F(x)|$. Repeating the step at most $|V|$ times gives a feasible vector with $F=\emptyset$, which has all coordinates in $\{0,1\}$. If $x$ is optimal, the cost of $y$ is at most that of $x$ and at least that of $x$, so it is optimal.
+\end{proof}
+
+\begin{corollary}\label{cor:bip}
+Minimizing the cost over the $0/1$ feasible vectors of a bipartite graph with normal and independence edges, or deciding that none exists, is solvable in polynomial time.
+\end{corollary}
+
+\begin{proof}
+Linear programs are solvable in polynomial time~\cite{khachiyan1979}, which decides feasibility and gives an optimal feasible $x$ when one exists. Theorem~\ref{thm:bip} turns $x$ into an optimal $0/1$ vector in polynomial time. Every $0/1$ feasible vector is feasible for the linear program, so the minimum over $0/1$ vectors equals the linear program optimum.
+\end{proof}
+
+\section{Vertex cover with independence edges and MAX-CUT}\label{sec:cover}
+Let $G=(V,E)$ be a graph whose edges are oriented, with $\mathrm{tail}(e)$ and $\mathrm{head}(e)$ the endpoints of $e$. Assume that every edge $e$ has an edge $f$ with $\mathrm{head}(f)=\mathrm{tail}(e)$ and an edge $f'$ with $\mathrm{tail}(f')=\mathrm{head}(e)$. Build the graph $H$ as follows. For every edge $e$ there are three vertices $a_e,b_e,c_e$ with weights $1,2,1$ and the normal edges $\{a_e,b_e\}$ and $\{b_e,c_e\}$. For every pair $e,f$ with $\mathrm{tail}(e)=\mathrm{head}(f)$ there is an independence edge $\{a_e,c_f\}$. A selection $y\in\{0,1\}^{V(H)}$ is \emph{feasible} if at least one endpoint of every normal edge and exactly one endpoint of every independence edge is selected. Its cost is the sum of the weights of the selected vertices.
+
+\begin{theorem}\label{thm:cover}
+For every $k$, the graph $H$ has a feasible selection of cost at most $k$ if and only if some assignment $\sigma:V\to\{0,1\}$ makes at least $3|E|-k$ edges of $G$ cross, that is, $\sigma(\mathrm{tail}(e))\neq\sigma(\mathrm{head}(e))$.
+\end{theorem}
+
+\begin{proof}
+Let $y$ be feasible. For a vertex $u$ with an outgoing edge $e$ and an incoming edge $f$, the independence edge $\{a_e,c_f\}$ gives $y_{a_e}\neq y_{c_f}$. Hence all $y_{a_e}$ with $\mathrm{tail}(e)=u$ are equal, since each is different from $y_{c_f}$, and all $y_{c_f}$ with $\mathrm{head}(f)=u$ are equal to the opposite value. Let $\sigma(u)=1-y_{a_e}$ for any such $e$. Then $y_{a_e}=1-\sigma(\mathrm{tail}(e))$ and $y_{c_e}=\sigma(\mathrm{head}(e))$ for every edge $e$. For the edge $e$, the normal edges force $y_{b_e}=1$ unless $y_{a_e}=y_{c_e}=1$. If $\sigma(\mathrm{tail}(e))=\sigma(\mathrm{head}(e))=0$, then $y_{a_e}=1$, $y_{c_e}=0$, so $y_{b_e}=1$ and the cost of $e$ is at least $3$. If both are $1$, then $y_{a_e}=0$, $y_{c_e}=1$, and $y_{b_e}=1$, with cost at least $3$. If $\sigma(\mathrm{tail}(e))=1$ and $\sigma(\mathrm{head}(e))=0$, then $y_{a_e}=y_{c_e}=0$, so $y_{b_e}=1$ with cost at least $2$. If $\sigma(\mathrm{tail}(e))=0$ and $\sigma(\mathrm{head}(e))=1$, the cost is at least $2$. Summing over the edges, the cost of $y$ is at least $2|E|$ plus the number of edges whose endpoints get the same value, which is $3|E|$ minus the number of crossing edges.
+
+Conversely, given $\sigma$, set $y_{a_e}=1-\sigma(\mathrm{tail}(e))$, $y_{c_e}=\sigma(\mathrm{head}(e))$, and $y_{b_e}=0$ if $y_{a_e}=y_{c_e}=1$ and $y_{b_e}=1$ otherwise. The normal edges are covered, and an independence edge $\{a_e,c_f\}$ with $\mathrm{tail}(e)=\mathrm{head}(f)$ has $y_{a_e}=1-\sigma(\mathrm{tail}(e))\neq\sigma(\mathrm{head}(f))=y_{c_f}$. By the computation above, the cost is $2|E|$ plus the number of edges with equal endpoint values.
+\end{proof}
+
+\begin{lemma}\label{lem:orient}
+Every graph with minimum degree at least $2$, in particular every cubic graph, has an orientation in which every vertex has an incoming and an outgoing edge. Such an orientation is computed in linear time.
+\end{lemma}
+
+\begin{proof}
+Treat each connected component separately. Choose a vertex $r$ on a cycle and run a depth-first search from $r$. Orient the tree edges away from $r$ and the other edges, which join a vertex to an ancestor, from the descendant to the ancestor. A vertex $v\neq r$ has an incoming edge, the tree edge from its parent. It has an outgoing edge: the tree edge to a child if it has one; otherwise $v$ has degree at least $2$ and an edge other than the tree edge to its parent, which is a non-tree edge to an ancestor. The root $r$ has an outgoing tree edge. A cycle through $r$ minus $r$ is a path between two neighbours $w_1,w_2$ of $r$ that avoids $r$, so $w_1$ and $w_2$ lie in the same subtree of a child $c$ of $r$. At most one of them equals $c$, so for the other one the edge to $r$ is a non-tree edge directed towards $r$. Hence $r$ has an incoming edge. Every edge $e$ then has an incoming edge at $\mathrm{tail}(e)$ and an outgoing edge at $\mathrm{head}(e)$.
+\end{proof}
+
+\begin{corollary}\label{cor:cover}
+Deciding whether a graph with normal and independence edges and vertex weights has a feasible selection of cost at most $k$ is NP-hard, even for the graphs $H$ built from cubic graphs.
+\end{corollary}
+
+\begin{proof}
+MAX-CUT is NP-hard on cubic graphs~\cite{yannakakis1978}. Given a cubic graph $G$ and $k'$, orient it by Lemma~\ref{lem:orient}, build $H$ in polynomial time, and apply Theorem~\ref{thm:cover} with $k=3|E|-k'$.
 \end{proof}
 
 \section{Formal Verification in Lean 4}\label{sec:lean}
-The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. \texttt{Patricia/Semantics.lean} defines cubic formulas, the language of Cubic monotone 1-in-3 SAT, its encoding, and the classes P, NP and NP-complete on bit strings. \texttt{Patricia/SingleClause.lean} proves Theorem~\ref{thm:gadget}. \texttt{Patricia/CitedResults.lean} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{Patricia/CitedResults.lean}, and no axioms are used.
+The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:reduction}, Theorem~\ref{thm:main}, Theorem~\ref{thm:bip} and Theorem~\ref{thm:cover}. \texttt{Patricia/Semantics.lean} defines the cut size, the number of satisfied clauses, the encoding of instances as bit strings with a proof that it is injective, the language MAX-CUT, and the classes P, NP and NP-complete on bit strings. \texttt{Patricia/Reduction.lean} defines the edge-clause family, proves Theorem~\ref{thm:reduction} and defines the reduction on bit strings. \texttt{Patricia/CitedResults.lean} proves Theorem~\ref{thm:main}. \texttt{Patricia/Bipartite.lean} proves Theorem~\ref{thm:bip}; the polynomial-time solvability of linear programs used in Corollary~\ref{cor:bip} is not formalized. \texttt{Patricia/CoverGadget.lean} proves Theorem~\ref{thm:cover}; Lemma~\ref{lem:orient}, Corollary~\ref{cor:cover} and the NP-hardness of MAX-CUT on cubic graphs are not formalized. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{Patricia/CitedResults.lean}, and no axioms are used.
 \begin{itemize}
 \item \texttt{SourceNPComplete}: Theorem~\ref{thm:source}.
+\item \texttt{ReductionPolyTime}: the reduction on bit strings is computable in polynomial time.
+\item \texttt{CompPolyTime}: the composition of two polynomial-time computable maps is polynomial-time computable.
 \item \texttt{CompPolyTimeBool}: the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider.
 \item \texttt{PSubNP}: every language in P belongs to NP.
 \end{itemize}
@@ -86,12 +112,14 @@ The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. \texttt{
 \begin{tabular}{ll}
 Paper & Lean declaration \\
 \hline
-Theorem~\ref{thm:gadget} & \texttt{Patricia.clauseGadget\_iff}, \texttt{Patricia.clauseGadget\_complete} \\
+Theorem~\ref{thm:reduction} & \texttt{Patricia.satCount\_reduceClauses}, \texttt{Patricia.reduce\_correct}, \texttt{Patricia.reduceBits\_iff} \\
 Theorem~\ref{thm:main} & \texttt{Patricia.p\_eq\_np} \\
+Theorem~\ref{thm:bip} & \texttt{Patricia.bip\_step}, \texttt{Patricia.bip\_round}, \texttt{Patricia.bipartite\_lp\_integral}, \texttt{Patricia.bipartite\_lp\_optimal\_integral} \\
+Theorem~\ref{thm:cover} & \texttt{Patricia.gadget\_partition}, \texttt{Patricia.gadget\_cost\_lower}, \texttt{Patricia.gadget\_of\_partition}, \texttt{Patricia.gadget\_iff}, \texttt{Patricia.gadget\_iff\_cut} \\
 \end{tabular}
 \end{center}
 
-\texttt{Challenge.lean} contains the definitions and the proof, \texttt{Solution.lean} proves the public statements \texttt{Patricia.Public.clauseGadget\_iff}, \texttt{Patricia.Public.clauseGadget\_complete} and \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}.
+\texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statements \texttt{Patricia.Public.satCount\_reduceClauses}, \texttt{Patricia.Public.reduce\_correct}, \texttt{Patricia.Public.reduceBits\_iff} and \texttt{Patricia.Public.p\_eq\_np}, \texttt{Patricia.Public.bipartite\_lp\_integral} \texttt{Patricia.Public.bipartite\_lp\_optimal\_integral} and \texttt{Patricia.Public.gadget\_iff\_cut} from the modules, and \texttt{comparator.json} lists them for \texttt{lake comparator}.
 
 \section*{AI Provenance}
 The Lean~4 formalization was obtained with the help of Claude (Anthropic). The author reviewed it.

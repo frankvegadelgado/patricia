@@ -3,6 +3,6 @@ import Mathlib
 import Definitions.Def_Patricia_Cited_Defs
 open Patricia
 
-theorem Patricia.p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP)
-    (hNPC : SourceNPComplete) (hP : InP cubicOneInThreeSat) :
+theorem Patricia.p_eq_np (hcomp : CompPolyTime) (hc : CompPolyTimeBool) (hsub : PSubNP)
+    (hNPC : SourceNPComplete) (hR : ReductionPolyTime) (hP : InP edgeClauseLang) :
     {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by sorry

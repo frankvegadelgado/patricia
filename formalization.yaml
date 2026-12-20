@@ -1,7 +1,7 @@
 version: v0.8
 project:
   name: "P = NP"
-  description: "Lean 4 and manuscript for the implication that P = NP if cubic monotone 1-in-3 SAT (clauses of three distinct variables without negations, every variable in exactly three clauses, exactly one true variable per clause) is in P. The NP-completeness of the problem (Schaefer 1978; Moore and Robson 2001) and the facts on polynomial-time computation are explicit hypotheses in Patricia/CitedResults.lean; comparator.json checks the public theorem."
+  description: "Lean 4 and manuscript for the implication that P = NP if the edge-clause family of monotone MAX-2SAT (both clauses (u or v) and (not u or not v) for every edge of a graph, at least m satisfied) is solvable in polynomial time, through the reduction from MAX-CUT. The NP-completeness of MAX-CUT (Garey, Johnson and Stockmeyer 1976) and the facts on polynomial-time computation are explicit hypotheses in Patricia/CitedResults.lean; comparator.json checks the public theorems."
   authors:
     - name: "Frank Vega"
       orcid: "0000-0001-8210-4126"
@@ -22,46 +22,49 @@ sources:
     type: manuscript
     relationship: formalizes
     authors: ["Frank Vega"]
-  - title: "The Complexity of Satisfiability Problems"
+  - title: "Some Simplified NP-Complete Graph Problems"
     type: article
     relationship: cited
-    authors: ["Thomas J. Schaefer"]
-    url: "https://doi.org/10.1145/800133.804350"
-  - title: "Hard Tiling Problems with Simple Tiles"
-    type: article
-    relationship: cited
-    authors: ["Cristopher Moore", "John Michael Robson"]
-    url: "https://doi.org/10.1007/s00454-001-0047-6"
-    notes: "Section 3.1: cubic planar monotone 1-in-3 SAT is NP-complete."
+    authors: ["Michael R. Garey", "David S. Johnson", "Larry Stockmeyer"]
+    url: "https://doi.org/10.1016/0304-3975(76)90059-1"
+    notes: "MAX-CUT is NP-complete."
 automation:
   methods:
     - method: manual
       notes: "The author proposes the reduction and reviews the argument."
     - method: other
-      notes: "Claude (Anthropic) assisted with the gadget, the Lean modules, the manuscript and the repository files. The author reviewed the AI-assisted content."
+      notes: "Claude (Anthropic) assisted with the Lean modules, the manuscript and the repository files. The author reviewed the AI-assisted content."
 review:
   status: "self-assessed"
-  notes: "The conclusion P = NP is conditional on cubic monotone 1-in-3 SAT being in P; its NP-completeness is a cited hypothesis."
+  notes: "The conclusion P = NP is conditional on the edge-clause family being solvable in polynomial time; the NP-completeness of MAX-CUT and the polynomial-time computability of the reduction are cited hypotheses."
 repository:
   role: substantive-development
 related_formalizations: []
 main_result:
   name: Patricia.p_eq_np
   paper_theorem: thm:main
-  statement: "If cubic monotone 1-in-3 SAT is NP-complete and belongs to P, then the set of languages in P equals the set of languages in NP."
-  lean_modules: [Patricia.Semantics, Patricia.SingleClause, Patricia.CitedResults]
+  statement: "If MAX-CUT is NP-complete, the reduction from MAX-CUT to monotone MAX-2SAT is polynomial-time computable, and the edge-clause family of monotone MAX-2SAT is in P, then the set of languages in P equals the set of languages in NP."
+  lean_modules: [Patricia.Semantics, Patricia.Reduction, Patricia.CitedResults]
   cited_not_formalized:
-    - "NP-completeness of cubic monotone 1-in-3 SAT (Schaefer 1978; Moore and Robson 2001, Section 3.1), stated as the hypothesis Patricia.SourceNPComplete"
-    - "Closure of polynomial-time computability under composition with a decider and the inclusion of P in NP, stated as hypotheses in Patricia/CitedResults.lean"
+    - "NP-completeness of MAX-CUT (Garey, Johnson and Stockmeyer 1976), stated as the hypothesis Patricia.SourceNPComplete"
+    - "Polynomial-time computability of the reduction on bit strings, the closure of polynomial-time computability under composition, and the inclusion of P in NP, stated as hypotheses in Patricia/CitedResults.lean"
 modules:
   - name: Patricia.Semantics
     path: Patricia/Semantics.lean
     status: formalized
-    notes: "Variables, clauses, formulas, cubic formulas, satisfiability with exactly k true variables per clause, the encoding of formulas, the languages cubicLang n k and cubicOneInThreeSat, and the classes InP, InNP, PolyTimeManyOneReduces and NPComplete on bit strings."
-  - name: Patricia.SingleClause
-    path: Patricia/SingleClause.lean
+    notes: "Cut size, satisfied clauses, the injective encoding of instances as bit strings, the language maxCutLang, and the classes InP, InNP, PolyTimeManyOneReduces and NPComplete on bit strings."
+  - name: Patricia.Reduction
+    path: Patricia/Reduction.lean
     status: formalized
-    notes: "The gadget for a single clause: clauseGadget_iff and clauseGadget_complete."
+    notes: "The edge-clause family edgeClauseLang and the reduction from MAX-CUT to it: satCount_reduceClauses, reduce_correct, reduceBits_iff."
+  - name: Patricia.Bipartite
+    path: Patricia/Bipartite.lean
+    status: formalized
+    notes: "Bipartite graphs with normal and independence edges: the linear program is integral (bip_step, bip_round, bipartite_lp_integral, bipartite_lp_optimal_integral)."
+  - name: Patricia.CoverGadget
+    path: Patricia/CoverGadget.lean
+    status: formalized
+    notes: "Vertex cover with independence edges encodes MAX-CUT (gadget_iff_cut); the orientation lemma and the NP-hardness of MAX-CUT on cubic graphs are not formalized."
   - name: Patricia.CitedResults
     path: Patricia/CitedResults.lean
     status: formalized_with_hypotheses

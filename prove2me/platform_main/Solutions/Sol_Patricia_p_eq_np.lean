@@ -2,9 +2,179 @@
 import Mathlib
 import Definitions.Def_Patricia_Cited_Defs
 
+section Inline_Semantics
+/-!
+# MAX-CUT and monotone MAX-2SAT as languages of bit strings
+
+A variable is a bit string. An instance is a threshold `k` and a list of triples `(s, u, v)`.
+For MAX-CUT the triple `(true, u, v)` is the edge `{u, v}` and the instance asks for a
+partition of the vertices in which at least `k` edges cross. For monotone MAX-2SAT the triple
+`(true, u, v)` is the clause `(u ∨ v)`, the triple `(false, u, v)` is the clause `(¬u ∨ ¬v)`,
+and the instance asks for an assignment satisfying at least `k` clauses.
+-/
+
+namespace Patricia
+
+/-! ### Encoding -/
+
+/-! ### Complexity classes on bit strings -/
+
+/-! ### The encoding is injective -/
+
+theorem encodeVar_append_inj : ∀ {v v' : Variable} {r r' : List Bool},
+    encodeVar v ++ r = encodeVar v' ++ r' → v = v' ∧ r = r'
+  | [], [], r, r', h => by simpa [encodeVar] using h
+  | [], b :: t, r, r', h => by simp [encodeVar] at h
+  | b :: t, [], r, r', h => by simp [encodeVar] at h
+  | b :: t, b' :: t', r, r', h => by
+    simp only [encodeVar, List.flatMap_cons, List.cons_append, List.cons.injEq,
+      true_and] at h
+    obtain ⟨hb, h⟩ := h
+    have := encodeVar_append_inj (v := t) (v' := t') (r := r) (r' := r') (by
+      simpa [encodeVar, List.append_assoc] using h)
+    obtain ⟨h1, h2⟩ := this
+    subst hb; subst h1
+    exact ⟨rfl, h2⟩
+
+theorem one_le_encodeVar_length (v : Variable) : 1 ≤ (encodeVar v).length := by
+  simp [encodeVar]
+
+theorem flatMap_encodeVar_inj : ∀ {vs vs' : List Variable},
+    vs.flatMap encodeVar = vs'.flatMap encodeVar → vs = vs'
+  | [], [], _ => rfl
+  | [], v :: t, h => by
+    have := one_le_encodeVar_length v
+    simp at h
+    simp [encodeVar] at h
+  | v :: t, [], h => by simp [encodeVar] at h
+  | v :: t, v' :: t', h => by
+    simp only [List.flatMap_cons] at h
+    obtain ⟨h1, h2⟩ := encodeVar_append_inj h
+    subst h1
+    rw [flatMap_encodeVar_inj h2]
+
+theorem tripleVars_inj {t t' : Triple} (h : tripleVars t = tripleVars t') : t = t' := by
+  obtain ⟨s, u, v⟩ := t
+  obtain ⟨s', u', v'⟩ := t'
+  simp only [tripleVars, List.cons.injEq, and_true] at h
+  obtain ⟨hs, hu, hv⟩ := h
+  have : s = s' := by
+    cases s <;> cases s' <;> simp [signVar] at hs ⊢
+  subst this; subst hu; subst hv; rfl
+
+theorem flatMap_tripleVars_inj : ∀ {L L' : List Triple},
+    L.flatMap tripleVars = L'.flatMap tripleVars → L = L'
+  | [], [], _ => rfl
+  | [], t :: L', h => by simp [tripleVars] at h
+  | t :: L, [], h => by simp [tripleVars] at h
+  | t :: L, t' :: L', h => by
+    simp only [List.flatMap_cons] at h
+    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [tripleVars])
+    rw [tripleVars_inj h1, flatMap_tripleVars_inj h2]
+
+theorem encodeInstance_inj {k k' : ℕ} {L L' : List Triple}
+    (h : encodeInstance k L = encodeInstance k' L') : k = k' ∧ L = L' := by
+  have h1 := flatMap_encodeVar_inj h
+  simp only [List.cons.injEq] at h1
+  obtain ⟨hk, hL⟩ := h1
+  refine ⟨?_, flatMap_tripleVars_inj hL⟩
+  simpa using congrArg List.length hk
+
+end Patricia
+
+end Inline_Semantics
+
+section Inline_Reduction
+/-!
+# The reduction from MAX-CUT to the monotone MAX-2SAT family of edge clauses
+
+Every edge `{u, v}` of the graph gives the two clauses `(u ∨ v)` and `(¬u ∨ ¬v)`. If `u` and `v`
+are on different sides, both clauses are satisfied; otherwise exactly one is. So a partition with
+`k` crossing edges satisfies `|E| + k` clauses.
+-/
+
+namespace Patricia
+
+/-- The two clauses of an edge satisfy `1 +` one more if the endpoints are on different sides. -/
+theorem edge_count (assignment : Variable → Bool) (e : Edge) :
+    satCount assignment [(true, e.1, e.2), (false, e.1, e.2)] =
+      1 + (if assignment e.1 != assignment e.2 then 1 else 0) := by
+  simp only [satCount, clauseSat, List.countP_cons, List.countP_nil]
+  cases assignment e.1 <;> cases assignment e.2 <;> simp
+
+/-- A partition with `c` crossing edges satisfies exactly `|E| + c` clauses. -/
+theorem satCount_reduceClauses (assignment : Variable → Bool) (edges : List Edge) :
+    satCount assignment (reduceClauses edges) = edges.length + cutSize assignment edges := by
+  induction edges with
+  | nil => simp [reduceClauses, satCount, cutSize]
+  | cons e t ih =>
+    have h1 : reduceClauses (e :: t) =
+        [(true, e.1, e.2), (false, e.1, e.2)] ++ reduceClauses t := by
+      simp [reduceClauses]
+    have hE := edge_count assignment e
+    unfold satCount at ih hE ⊢
+    rw [h1, List.countP_append, ih, hE]
+    simp only [cutSize, List.countP_cons, List.length_cons]
+    split_ifs <;> omega
+
+/-- The instance `(|E| + k, clauses)` is satisfiable exactly when some partition has at least `k`
+crossing edges. -/
+theorem reduce_correct (k : ℕ) (edges : List Edge) :
+    (∃ side : Variable → Bool, k ≤ cutSize side edges) ↔
+      ∃ assignment : Variable → Bool,
+        edges.length + k ≤ satCount assignment (reduceClauses edges) := by
+  constructor
+  · rintro ⟨side, h⟩
+    exact ⟨side, by rw [satCount_reduceClauses]; omega⟩
+  · rintro ⟨assignment, h⟩
+    exact ⟨assignment, by rw [satCount_reduceClauses] at h; omega⟩
+
+theorem edgeTriple_injective : Function.Injective edgeTriple := by
+  intro e e' h
+  simpa [edgeTriple, Prod.ext_iff] using h
+
+/-- MAX-CUT reduces to the family of edge clauses by `reduceBits`. -/
+theorem reduceBits_iff (bits : List Bool) :
+    bits ∈ maxCutLang ↔ reduceBits bits ∈ edgeClauseLang := by
+  classical
+  by_cases h : ∃ (k : ℕ) (edges : List Edge), encodeInstance k (edges.map edgeTriple) = bits
+  · have hr : reduceBits bits = encodeInstance (h.choose_spec.choose.length + h.choose)
+        (reduceClauses h.choose_spec.choose) := by simp [reduceBits, h]
+    have hc := h.choose_spec.choose_spec
+    constructor
+    · rintro ⟨k, edges, he, hs⟩
+      have hinj := encodeInstance_inj (he.trans hc.symm)
+      obtain ⟨rfl, hm⟩ := hinj
+      have hm' := (List.map_injective_iff.2 edgeTriple_injective) hm
+      subst hm'
+      rw [hr]
+      exact ⟨_, _, rfl, (reduce_correct _ _).1 hs⟩
+    · rintro ⟨m, E, he, σ, hs⟩
+      rw [hr] at he
+      obtain ⟨hm, hE⟩ := encodeInstance_inj he
+      refine ⟨h.choose, h.choose_spec.choose, hc, ?_⟩
+      rw [reduce_correct]
+      refine ⟨σ, ?_⟩
+      rw [← hE, ← hm]
+      exact hs
+  · have hr : reduceBits bits = encodeInstance 1 [] := by simp [reduceBits, h]
+    constructor
+    · rintro ⟨k, edges, he, _⟩
+      exact absurd ⟨k, edges, he⟩ h
+    · rintro ⟨m, E, he, σ, hs⟩
+      rw [hr] at he
+      obtain ⟨hm, hE⟩ := encodeInstance_inj he
+      rw [hE] at hs
+      simp [satCount] at hs
+      omega
+
+end Patricia
+
+end Inline_Reduction
+
 open Patricia in
-theorem solution (hc : CompPolyTimeBool) (hsub : PSubNP)
-    (hNPC : SourceNPComplete) (hP : InP cubicOneInThreeSat) :
+theorem solution (hcomp : CompPolyTime) (hc : CompPolyTimeBool) (hsub : PSubNP)
+    (hNPC : SourceNPComplete) (hR : ReductionPolyTime) (hP : InP edgeClauseLang) :
     {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by
   ext L
   constructor
@@ -12,5 +182,6 @@ theorem solution (hc : CompPolyTimeBool) (hsub : PSubNP)
   · intro hL
     obtain ⟨r, hr, hrp⟩ := hNPC.2 L hL
     obtain ⟨d, hd, hdp⟩ := hP
-    refine ⟨d ∘ r, fun i => ?_, hc r d hrp hdp⟩
-    exact ((hd (r i)).trans (hr i).symm)
+    have hrp' := hcomp r reduceBits hrp hR
+    refine ⟨d ∘ (reduceBits ∘ r), fun i => ?_, hc _ d hrp' hdp⟩
+    exact ((hd (reduceBits (r i))).trans (reduceBits_iff (r i)).symm).trans (hr i).symm

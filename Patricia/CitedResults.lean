@@ -1,6 +1,6 @@
 module
 
-public import Patricia.Semantics
+public import Patricia.Reduction
 
 @[expose] public section
 
@@ -10,8 +10,10 @@ public import Patricia.Semantics
 Polynomial running time is not modelled, so the facts about Turing machines enter as explicit
 hypotheses. Nothing is assumed as an axiom.
 
-* `SourceNPComplete`: cubic monotone 1-in-3 SAT is NP-complete (Schaefer 1978 for 1-in-3 SAT;
-  Moore and Robson 2001 for the cubic restriction).
+* `SourceNPComplete`: MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976).
+* `ReductionPolyTime`: the reduction `reduceBits` is computable in polynomial time.
+* `CompPolyTime`: the composition of two polynomial-time computable maps is polynomial-time
+  computable.
 * `CompPolyTimeBool`: the composition of a polynomial-time computable map with a polynomial-time
   decider is a polynomial-time decider.
 * `PSubNP`: every language in P belongs to NP.
@@ -19,8 +21,19 @@ hypotheses. Nothing is assumed as an axiom.
 
 namespace Patricia
 
-/-- Cubic monotone 1-in-3 SAT is NP-complete (Schaefer 1978; Moore and Robson 2001). -/
-def SourceNPComplete : Prop := NPComplete cubicOneInThreeSat
+/-- MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976). -/
+def SourceNPComplete : Prop := NPComplete maxCutLang
+
+/-- The map `reduceBits` is computable in polynomial time. -/
+def ReductionPolyTime : Prop :=
+  Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding reduceBits)
+
+/-- Composition of two polynomial-time computable maps. -/
+def CompPolyTime : Prop :=
+  ∀ f g : Bits → Bits,
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding f) →
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding g) →
+    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding (g ∘ f))
 
 /-- Composition of a polynomial-time map with a polynomial-time decider. -/
 def CompPolyTimeBool : Prop :=
@@ -32,9 +45,10 @@ def CompPolyTimeBool : Prop :=
 /-- Every language in P is in NP. -/
 def PSubNP : Prop := ∀ language : Set Bits, InP language → InNP language
 
-/-- If cubic monotone 1-in-3 SAT is NP-complete and in P, then P = NP. -/
-theorem p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP)
-    (hNPC : SourceNPComplete) (hP : InP cubicOneInThreeSat) :
+/-- If the monotone MAX-2SAT family `edgeClauseLang` created by the reduction is solvable in
+polynomial time, then P = NP. -/
+theorem p_eq_np (hcomp : CompPolyTime) (hc : CompPolyTimeBool) (hsub : PSubNP)
+    (hNPC : SourceNPComplete) (hR : ReductionPolyTime) (hP : InP edgeClauseLang) :
     {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by
   ext L
   constructor
@@ -42,7 +56,8 @@ theorem p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP)
   · intro hL
     obtain ⟨r, hr, hrp⟩ := hNPC.2 L hL
     obtain ⟨d, hd, hdp⟩ := hP
-    refine ⟨d ∘ r, fun i => ?_, hc r d hrp hdp⟩
-    exact ((hd (r i)).trans (hr i).symm)
+    have hrp' := hcomp r reduceBits hrp hR
+    refine ⟨d ∘ (reduceBits ∘ r), fun i => ?_, hc _ d hrp' hdp⟩
+    exact ((hd (reduceBits (r i))).trans (reduceBits_iff (r i)).symm).trans (hr i).symm
 
 end Patricia
