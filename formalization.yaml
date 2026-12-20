@@ -1,7 +1,7 @@
 version: v0.8
 project:
   name: "P = NP"
-  description: "Lean 4 and manuscript for the implication that P = NP if Exact Cut reduces in polynomial time to minimum-weight vertex cover with independence edges on bipartite graphs and that problem is solvable in polynomial time. The NP-completeness of Exact Cut (proved in the paper from MAX-CUT, Garey, Johnson and Stockmeyer 1976), the polynomial-time reduction and the facts on polynomial-time computation are explicit hypotheses in Patricia/CitedResults.lean; comparator.json checks the public theorem."
+  description: "Lean 4 and manuscript for the implication that P = NP if MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges on bipartite graphs. The NP-completeness of MAX-CUT, the polynomial-time reduction and the facts on polynomial-time computation are explicit hypotheses in Patricia/CitedResults.lean; comparator.json checks the public theorem."
   authors:
     - name: "Frank Vega"
       orcid: "0000-0001-8210-4126"
@@ -22,12 +22,6 @@ sources:
     type: manuscript
     relationship: formalizes
     authors: ["Frank Vega"]
-  - title: "Some simplified NP-complete graph problems"
-    type: article
-    relationship: cited
-    authors: ["Michael R. Garey", "David S. Johnson", "Larry Stockmeyer"]
-    url: "https://doi.org/10.1016/0304-3975(76)90059-1"
-    notes: "MAX-CUT is NP-complete (Theoretical Computer Science, 1976); Exact Cut is NP-complete by the reduction in the paper."
 automation:
   methods:
     - method: manual
@@ -36,24 +30,24 @@ automation:
       notes: "Claude (Anthropic) assisted with the Lean modules, the manuscript and the repository files. The author reviewed the AI-assisted content."
 review:
   status: "self-assessed"
-  notes: "The conclusion P = NP follows from the polynomial-time reduction from Exact Cut to bipartite minimum-weight vertex cover with independence edges and from that problem being solvable in polynomial time, both stated as hypotheses."
+  notes: "The conclusion P = NP follows from the polynomial-time reduction from MAX-CUT to bipartite unconstrained maximum-weight vertex cover with independence edges and from that problem being solvable in polynomial time, both stated as hypotheses; the second is Theorem thm:bipP of the paper."
 repository:
   role: substantive-development
 related_formalizations: []
 main_result:
   name: Patricia.p_eq_np
   paper_theorem: thm:main
-  statement: "If Exact Cut is NP-complete, it reduces in polynomial time to minimum-weight vertex cover with independence edges on bipartite graphs, and that cover problem is solvable in polynomial time, then the set of languages in P equals the set of languages in NP."
+  statement: "If MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976), it reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges on bipartite graphs, and that cover problem is solvable in polynomial time, then the set of languages in P equals the set of languages in NP."
   lean_modules: [Patricia.Semantics, Patricia.CitedResults]
   cited_not_formalized:
-    - "NP-completeness of Exact Cut (Theorem thm:source, proved in the paper from MAX-CUT), stated as the hypothesis Patricia.SourceNPComplete"
-    - "The polynomial-time many-one reduction from Exact Cut to the bipartite cover language, stated as the hypothesis Patricia.ReducesToBipCover"
+    - "NP-completeness of MAX-CUT, stated as the hypothesis Patricia.SourceNPComplete"
+    - "The polynomial-time many-one reduction from MAX-CUT to the bipartite cover language, stated as the hypothesis Patricia.ReducesToBipCover"
     - "The closure of polynomial-time computability under composition with a decider, and the inclusion of P in NP, stated as hypotheses in Patricia/CitedResults.lean"
 modules:
   - name: Patricia.Semantics
     path: Patricia/Semantics.lean
     status: formalized
-    notes: "Graphs, cuts, cover instances, the encodings as bit strings, the languages exactCutLang and bipCoverLang, and the classes InP, InNP, PolyTimeManyOneReduces and NPComplete on bit strings."
+    notes: "Graphs, cuts, cover instances, the encodings as bit strings, the languages maxCutLang and bipCoverLang, and the classes InP, InNP, PolyTimeManyOneReduces and NPComplete on bit strings."
   - name: Patricia.CitedResults
     path: Patricia/CitedResults.lean
     status: formalized_with_hypotheses

@@ -2,9 +2,9 @@
 import Mathlib
 
 section Bundle_Semantics/-!
-# Exact Cut and minimum-weight vertex cover with independence edges on bipartite graphs
+# MAX-CUT and unconstrained maximum-weight vertex cover with independence edges on bipartite graphs
 
-A graph is a list of edges between vertices, and a vertex is a bit string. An instance of Exact Cut
+A graph is a list of edges between vertices, and a vertex is a bit string. An instance of MAX-CUT
 is a list of edges without loops and a number `k`. An instance of the cover problem is a list of
 vertex weights, a list of ordinary edges (at least one endpoint selected), a list of independence
 edges (exactly one endpoint selected) and a bound `k` on the total weight of the selected vertices.
@@ -59,10 +59,10 @@ def encodeNat (k : Nat) : List Bool := List.replicate k true ++ [false]
 /-- The endpoints of an edge. -/
 def edgeVars (e : Edge) : List Variable := [e.1, e.2]
 
-/-- The encoding of an Exact Cut instance: the number `k` followed by the endpoints of the edges,
-each vertex encoded by `encodeVar`. -/
-def encodeCutInstance (edges : List Edge) (k : Nat) : List Bool :=
-  encodeNat k ++ (edges.flatMap edgeVars).flatMap encodeVar
+/-- The encoding of a MAX-CUT instance: the number `c` followed by the endpoints of the edges, each
+vertex encoded by `encodeVar`. -/
+def encodeCutInstance (edges : List Edge) (c : Nat) : List Bool :=
+  encodeNat c ++ (edges.flatMap edgeVars).flatMap encodeVar
 
 /-- The encoding of a cover instance: the bound and the three list lengths in unary, then the
 vertices of the weights (each followed by its weight as a string of ones), the edges and the
@@ -73,17 +73,18 @@ def encodeCover (I : CoverInstance) : List Bool :=
     ((I.weight.flatMap (fun p => [p.1, List.replicate p.2 true])) ++
       I.edges.flatMap edgeVars ++ I.indep.flatMap edgeVars).flatMap encodeVar
 
-/-- Exact Cut: a list of edges without loops and a number `k` such that some set of vertices has
-exactly `k` edges with exactly one endpoint in it. -/
-def exactCutLang : Set (List Bool) :=
-  {bits | ∃ (edges : List Edge) (k : Nat), encodeCutInstance edges k = bits ∧ NoLoops edges ∧
-    ∃ S : Finset Variable, cutSize edges S = k}
+/-- MAX-CUT: a list of edges without loops and a number `c` such that some set of vertices has at
+least `c` edges with exactly one endpoint in it. -/
+def maxCutLang : Set (List Bool) :=
+  {bits | ∃ (edges : List Edge) (c : Nat), encodeCutInstance edges c = bits ∧ NoLoops edges ∧
+    ∃ S : Finset Variable, c ≤ cutSize edges S}
 
-/-- Minimum-weight vertex cover with independence edges on bipartite graphs: a cover instance whose
-graph is bipartite and for which some feasible selection has weight at most the bound. -/
+/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs: a cover
+instance whose graph is bipartite and for which some feasible selection has weight at least the
+bound. -/
 def bipCoverLang : Set (List Bool) :=
   {bits | ∃ I : CoverInstance, encodeCover I = bits ∧ I.Bipartite ∧
-    ∃ S : Finset Variable, I.Feasible S ∧ I.weightOf S ≤ I.bound}
+    ∃ S : Finset Variable, I.Feasible S ∧ I.bound ≤ I.weightOf S}
 
 /-! ### Complexity classes on bit strings -/
 
@@ -123,25 +124,24 @@ section Bundle_CitedResults
 Polynomial running time is not modelled, so the facts about Turing machines enter as explicit
 hypotheses. Nothing is assumed as an axiom.
 
-* `SourceNPComplete`: Exact Cut is NP-complete (it is NP-complete by a reduction from MAX-CUT,
-  Garey, Johnson and Stockmeyer 1976, given in the paper).
-* `ReducesToBipCover`: Exact Cut reduces in polynomial time to minimum-weight vertex cover with
+* `SourceNPComplete`: MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976).
+* `ReducesToBipCover`: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
   independence edges on bipartite graphs.
 * `CompPolyTimeBool`: the composition of a polynomial-time computable map with a polynomial-time
   decider is a polynomial-time decider.
 * `PSubNP`: every language in P belongs to NP.
-* `BipCoverInP`: minimum-weight vertex cover with independence edges on bipartite graphs is solvable
-  in polynomial time.
+* `BipCoverInP`: unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable
+  in polynomial time (Theorem `thm:bipP` of the paper, by a minimum cut, Ford and Fulkerson 1962, Picard 1976).
 -/
 
 namespace Patricia
 
-/-- Exact Cut is NP-complete. -/
-def SourceNPComplete : Prop := NPComplete exactCutLang
+/-- MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976). -/
+def SourceNPComplete : Prop := NPComplete maxCutLang
 
-/-- Hypothesis: Exact Cut reduces in polynomial time to minimum-weight vertex cover with
+/-- Hypothesis: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
 independence edges on bipartite graphs. -/
-def ReducesToBipCover : Prop := PolyTimeManyOneReduces exactCutLang bipCoverLang
+def ReducesToBipCover : Prop := PolyTimeManyOneReduces maxCutLang bipCoverLang
 
 /-- Composition of a polynomial-time map with a polynomial-time decider. -/
 def CompPolyTimeBool : Prop :=
@@ -153,7 +153,7 @@ def CompPolyTimeBool : Prop :=
 /-- Every language in P belongs to NP. -/
 def PSubNP : Prop := ∀ language : Set Bits, InP language → InNP language
 
-/-- Minimum-weight vertex cover with independence edges on bipartite graphs is solvable in
+/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable in
 polynomial time. -/
 def BipCoverInP : Prop := InP bipCoverLang
 

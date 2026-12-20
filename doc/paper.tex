@@ -3,44 +3,39 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage[hidelinks]{hyperref}
 \setlength{\emergencystretch}{1.5em}
+\IfFileExists{geometry.sty}{\usepackage[letterpaper,left=0.75in,right=0.75in,top=0.7in,bottom=0.8in]{geometry}}{\setlength{\textwidth}{7in}\setlength{\textheight}{9.4in}\setlength{\oddsidemargin}{-0.25in}\setlength{\evensidemargin}{-0.25in}\setlength{\topmargin}{-0.5in}}
 \newtheorem{theorem}{Theorem}
-\newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{remark}[theorem]{Remark}
+
 \author{Frank Vega}
 \address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
 \email{vega.frank@gmail.com}
 \title{P = NP}
 \date{December 20, 2026}
 \subjclass[2020]{68Q15, 68Q17, 68Q25}
-\keywords{Exact Cut; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP; Lean 4}
+\keywords{MAX-CUT; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP; Lean 4}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Exact Cut, which asks for a set of vertices with exactly $k$ edges leaving it, is NP-complete. Minimum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+\mathrm{cut}(S)$. If Exact Cut reduces in polynomial time to this cover problem on bipartite graphs, and the bipartite cover problem is solvable in polynomial time, then $\mathrm{P}=\mathrm{NP}$. This implication is verified in Lean~4, with the NP-completeness of Exact Cut, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses.
+MAX-CUT asks whether some set of vertices of a graph has at least $c$ edges leaving it. Unconstrained maximum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+\mathrm{cut}(S)$. If MAX-CUT reduces in polynomial time to the bipartite cover problem, then $\mathrm{P}=\mathrm{NP}$, because the bipartite cover problem is solvable in polynomial time. This implication is verified in Lean~4, with the NP-completeness of MAX-CUT, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses.
 \end{abstract}
 
 \section{Definitions}\label{sec:defs}
-A \emph{graph} $G=(V,E)$ is a finite set of vertices with a list $E$ of edges $\{u,v\}$, $u\neq v$; a vertex is a bit string. For $S\subseteq V$ let $\mathrm{cut}(S)$ be the number of edges with exactly one endpoint in $S$. \emph{Exact Cut} is the language of the pairs $(G,k)$ such that $\mathrm{cut}(S)=k$ for some $S\subseteq V$. \emph{MAX-CUT} is the language of the pairs $(G,c)$ such that $\mathrm{cut}(S)\ge c$ for some $S$.
+A \emph{graph} $G=(V,E)$ is a finite set of vertices with a list $E$ of edges $\{u,v\}$, $u\neq v$; a vertex is a bit string. For $S\subseteq V$ let $\mathrm{cut}(S)$ be the number of edges with exactly one endpoint in $S$. \emph{MAX-CUT} is the language of the pairs $(G,c)$ such that $\mathrm{cut}(S)\ge c$ for some $S\subseteq V$.
 
-A \emph{cover instance} consists of a weight $\omega(x)\in\mathbb{N}$ for each vertex $x$, a set $E_0$ of \emph{ordinary edges}, a set $E_1$ of \emph{independence edges} and a bound $b$. Every edge of $E_0$ and $E_1$ is an ordered pair $(s,t)$, an \emph{arc} from its tail $s$ to its head $t$; whether a set is feasible does not depend on the direction of the arcs. A set $T$ of vertices is \emph{feasible} if every ordinary edge has an endpoint in $T$ and every independence edge has exactly one endpoint in $T$. The instance is \emph{bipartite} if the vertices can be coloured with two colours so that every edge of $E_0\cup E_1$ joins vertices of different colours. \emph{Minimum-weight vertex cover with independence edges on bipartite graphs}, the \emph{bipartite cover language}, is the language of the bipartite cover instances for which some feasible $T$ has $\sum_{x\in T}\omega(x)\le b$.
+A \emph{cover instance} consists of a weight $\omega(x)\in\mathbb{N}$ for each vertex $x$, a set $E_0$ of \emph{ordinary edges}, a set $E_1$ of \emph{independence edges} and a bound $b$. Every edge of $E_0$ and $E_1$ is an ordered pair $(s,t)$, an \emph{arc} from its tail $s$ to its head $t$; whether a set is feasible does not depend on the direction of the arcs. A set $T$ of vertices is \emph{feasible} if every ordinary edge has an endpoint in $T$ and every independence edge has exactly one endpoint in $T$. The instance is \emph{bipartite} if the vertices can be coloured with two colours so that every edge of $E_0\cup E_1$ joins vertices of different colours. \emph{Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs}, the \emph{bipartite cover language}, is the language of the bipartite cover instances for which some feasible $T$ has $\sum_{x\in T}\omega(x)\ge b$.
 
 A vertex is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$. Numbers are written in unary followed by $0$, and lists by the encodings of their entries in order.
 
 \begin{theorem}[Garey, Johnson and Stockmeyer~\cite{garey1976}; see also \cite{garey1979}]\label{thm:maxcut}
 MAX-CUT is NP-complete. Its weighted version is one of the problems of Karp~\cite{karp1972}.
 \end{theorem}
-
-\begin{theorem}[see also \cite{dailly2020}]\label{thm:source}
-Exact Cut is NP-complete.
-\end{theorem}
-
-\begin{proof}
-Exact Cut is in NP: a set $S$ is a witness whose cut is counted in polynomial time. Let $(G,c)$ be an instance of MAX-CUT with $m$ edges. If $c>m$ it is a no-instance; map it to the fixed no-instance consisting of one edge and $k=2$. Otherwise let $G'$ be $G$ together with $m-c$ new disjoint edges, and map $(G,c)$ to $(G',m)$. A set $S'$ of vertices of $G'$ has $\mathrm{cut}_{G'}(S')=\mathrm{cut}_G(S)+t$, where $S$ is the part of $S'$ in $G$ and $t$ is any integer between $0$ and $m-c$, chosen independently by the new edges. Since $\mathrm{cut}_G(S)\le m$, some $S'$ has $\mathrm{cut}_{G'}(S')=m$ if and only if some $S$ has $\mathrm{cut}_G(S)\ge c$, taking $t=m-\mathrm{cut}_G(S)$. The map is computed in polynomial time. By Theorem~\ref{thm:maxcut} every language in NP reduces to MAX-CUT, hence to Exact Cut.
-\end{proof}
 
 \section{The bipartite gadget}\label{sec:gadget}
 Let $G=(V,E)$ with $m=|E|$, and fix an order $(u,v)$ of the endpoints of every edge $e$. The cover instance $B(G)$ has the following vertices, edges and weights.
@@ -63,25 +58,40 @@ Let $T$ be feasible. The independence edges at the ends of the chain of $e=(u,v)
 Let $T_S$ consist of $N_x$ for $x\in S$, and for every edge $e=(u,v)$ the vertex $u_e$ if $u\in S$, $v_e$ if $v\in S$, $r_e$ if $u\notin S$, $s_e$ if $v\notin S$, and $w_e$ unless $u,v\in S$. Each independence edge has exactly one endpoint in $T_S$ and each ordinary edge is covered, and the weight is $2m+\mathrm{cut}(S)$ by the count above.
 \end{proof}
 
-\section{The consequence}\label{sec:main}
-The reduction of Exact Cut to the bipartite cover language is the following hypothesis.
-
-\begin{theorem}\label{thm:main}
-Suppose that Exact Cut reduces in polynomial time, by a many-one reduction, to the bipartite cover language, and that the bipartite cover language is solvable in polynomial time. Then $\mathrm{P}=\mathrm{NP}$.
+\section{The bipartite cover language is in P}\label{sec:bip}
+\begin{theorem}[\cite{ford1962,picard1976}; see also \cite{schrijver2003,kleinberg2005}]\label{thm:bipP}
+The bipartite cover language is solvable in polynomial time.
 \end{theorem}
 
 \begin{proof}
-Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. By Theorem~\ref{thm:source} there is a polynomial-time computable $r$ with $x\in L$ if and only if $r(x)$ is in Exact Cut. By the first hypothesis there is a polynomial-time computable $s$ with $y$ in Exact Cut if and only if $s(y)$ is in the bipartite cover language. A polynomial-time decider $d$ for the bipartite cover language composed with $s$ and $r$ decides $L$, and it is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+Let $I$ be an instance with vertex weights $w\ge 0$, ordinary edges, independence edges and bound $b$. A two-colouring $c$ of the vertices with $c(x)\ne c(y)$ on every ordinary and independence edge is found, or its non-existence is detected, by a breadth-first search in polynomial time. For a selection $S$ put $z(x)=1$ if exactly one of $x\in S$ and $c(x)=1$ holds, and $z(x)=0$ otherwise; $S$ and $z$ determine each other.
+
+Let $ab$ be an ordinary edge with $c(a)=0$ and $c(b)=1$. Then $a\in S$ or $b\in S$ if and only if $z(a)=1$ or $z(b)=0$, that is, if and only if $z(b)=1$ implies $z(a)=1$. Let $ab$ be an independence edge with $c(a)=0$ and $c(b)=1$. Then exactly one of $a,b$ is in $S$ if and only if $z(a)=z(b)$, that is, if and only if each of $z(a)=1\Rightarrow z(b)=1$ and $z(b)=1\Rightarrow z(a)=1$ holds. Hence $S$ is feasible if and only if $z$ is the indicator of a set closed under implications computed from the edges. The weight $w(S)$ is
+\[
+\sum_{c(x)=0} w(x)\,z(x)+\sum_{c(x)=1} w(x)\,(1-z(x)),
+\]
+which is a constant plus a linear function of $z$ with integer coefficients. A closed set maximizing a linear function with integer coefficients, equivalently minimizing its negative, is found in polynomial time by a minimum $s$--$t$ cut \cite{ford1962,picard1976}, which a maximum-flow algorithm computes in polynomial time \cite{goldberg1988}. The instance is in the language if and only if a feasible set exists and the maximum of $w(S)$ over the feasible sets is at least $b$.
+\end{proof}
+
+\section{The consequence}\label{sec:main}
+The reduction of MAX-CUT to the bipartite cover language is the following hypothesis.
+
+\begin{theorem}\label{thm:main}
+Suppose that MAX-CUT reduces in polynomial time, by a many-one reduction, to the bipartite cover language. Then $\mathrm{P}=\mathrm{NP}$.
+\end{theorem}
+
+\begin{proof}
+Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
 \end{proof}
 
 \section{Formal Verification in Lean 4}\label{sec:lean}
-The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages Exact Cut and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
+The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages MAX-CUT and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
 \begin{itemize}
-\item \texttt{SourceNPComplete}: Theorem~\ref{thm:source}, proved in the paper from Theorem~\ref{thm:maxcut}.
-\item \texttt{ReducesToBipCover}: the existence of a polynomial-time many-one reduction from Exact Cut to the bipartite cover language, the first hypothesis of Theorem~\ref{thm:main}.
+\item \texttt{SourceNPComplete}: Theorem~\ref{thm:maxcut}.
+\item \texttt{ReducesToBipCover}: a polynomial-time reduction from MAX-CUT to the bipartite cover language, the hypothesis of Theorem~\ref{thm:main}.
 \item \texttt{CompPolyTimeBool}: the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider.
 \item \texttt{PSubNP}: every language in P belongs to NP.
-\item \texttt{BipCoverInP}: the second hypothesis of Theorem~\ref{thm:main}, the bipartite cover language is solvable in polynomial time.
+\item \texttt{BipCoverInP}: Theorem~\ref{thm:bipP}, the bipartite cover language is solvable in polynomial time, proved in the paper.
 \end{itemize}
 
 \begin{center}
@@ -89,13 +99,15 @@ The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. The modu
 Paper & Lean declaration \\
 \hline
 Theorem~\ref{thm:main} & \texttt{Patricia.p\_eq\_np} \\
+Theorem~\ref{thm:maxcut} & \texttt{SourceNPComplete} \\
+Theorem~\ref{thm:bipP} & \texttt{BipCoverInP} \\
 \end{tabular}
 \end{center}
 
-\texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}. Theorem~\ref{thm:source} and Lemma~\ref{lem:gadget} are proved in the paper and not in Lean.
+\texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}. Theorems~\ref{thm:maxcut} and~\ref{thm:bipP} are stated in \texttt{CitedResults}, the first as cited and the second as proved in the paper; Lemma~\ref{lem:gadget} is proved in the paper.
 
 \section*{AI Provenance}
-The Lean~4 formalization was obtained with the help of Claude (Anthropic). The author reviewed it.
+The author would like to thank Royce Ortiz for his support, which made it possible for the author to have access to the AI tool used in this work. The author used Claude Sonnet 5.5 to assist in deriving the proofs, in writing the Lean 4 formalization, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
 
 \bibliographystyle{plain}
 \bibliography{biblio}

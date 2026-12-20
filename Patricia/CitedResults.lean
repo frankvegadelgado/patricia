@@ -10,25 +10,24 @@ public import Patricia.Semantics
 Polynomial running time is not modelled, so the facts about Turing machines enter as explicit
 hypotheses. Nothing is assumed as an axiom.
 
-* `SourceNPComplete`: Exact Cut is NP-complete (it is NP-complete by a reduction from MAX-CUT,
-  Garey, Johnson and Stockmeyer 1976, given in the paper).
-* `ReducesToBipCover`: Exact Cut reduces in polynomial time to minimum-weight vertex cover with
+* `SourceNPComplete`: MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976).
+* `ReducesToBipCover`: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
   independence edges on bipartite graphs.
 * `CompPolyTimeBool`: the composition of a polynomial-time computable map with a polynomial-time
   decider is a polynomial-time decider.
 * `PSubNP`: every language in P belongs to NP.
-* `BipCoverInP`: minimum-weight vertex cover with independence edges on bipartite graphs is solvable
-  in polynomial time.
+* `BipCoverInP`: unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable
+  in polynomial time (Theorem `thm:bipP` of the paper, by a minimum cut, Ford and Fulkerson 1962, Picard 1976).
 -/
 
 namespace Patricia
 
-/-- Exact Cut is NP-complete. -/
-def SourceNPComplete : Prop := NPComplete exactCutLang
+/-- MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976). -/
+def SourceNPComplete : Prop := NPComplete maxCutLang
 
-/-- Hypothesis: Exact Cut reduces in polynomial time to minimum-weight vertex cover with
+/-- Hypothesis: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
 independence edges on bipartite graphs. -/
-def ReducesToBipCover : Prop := PolyTimeManyOneReduces exactCutLang bipCoverLang
+def ReducesToBipCover : Prop := PolyTimeManyOneReduces maxCutLang bipCoverLang
 
 /-- Composition of a polynomial-time map with a polynomial-time decider. -/
 def CompPolyTimeBool : Prop :=
@@ -40,11 +39,11 @@ def CompPolyTimeBool : Prop :=
 /-- Every language in P belongs to NP. -/
 def PSubNP : Prop := ∀ language : Set Bits, InP language → InNP language
 
-/-- Minimum-weight vertex cover with independence edges on bipartite graphs is solvable in
+/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable in
 polynomial time. -/
 def BipCoverInP : Prop := InP bipCoverLang
 
-/-- If Exact Cut reduces in polynomial time to minimum-weight vertex cover with independence edges
+/-- If MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges
 on bipartite graphs, and that problem is solvable in polynomial time, then P = NP. -/
 theorem p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP) (hNPC : SourceNPComplete)
     (hred : ReducesToBipCover) (hP : BipCoverInP) :

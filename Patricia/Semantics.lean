@@ -5,9 +5,9 @@ public import Mathlib
 @[expose] public section
 
 /-!
-# Exact Cut and minimum-weight vertex cover with independence edges on bipartite graphs
+# MAX-CUT and unconstrained maximum-weight vertex cover with independence edges on bipartite graphs
 
-A graph is a list of edges between vertices, and a vertex is a bit string. An instance of Exact Cut
+A graph is a list of edges between vertices, and a vertex is a bit string. An instance of MAX-CUT
 is a list of edges without loops and a number `k`. An instance of the cover problem is a list of
 vertex weights, a list of ordinary edges (at least one endpoint selected), a list of independence
 edges (exactly one endpoint selected) and a bound `k` on the total weight of the selected vertices.
@@ -62,10 +62,10 @@ def encodeNat (k : Nat) : List Bool := List.replicate k true ++ [false]
 /-- The endpoints of an edge. -/
 def edgeVars (e : Edge) : List Variable := [e.1, e.2]
 
-/-- The encoding of an Exact Cut instance: the number `k` followed by the endpoints of the edges,
-each vertex encoded by `encodeVar`. -/
-def encodeCutInstance (edges : List Edge) (k : Nat) : List Bool :=
-  encodeNat k ++ (edges.flatMap edgeVars).flatMap encodeVar
+/-- The encoding of a MAX-CUT instance: the number `c` followed by the endpoints of the edges, each
+vertex encoded by `encodeVar`. -/
+def encodeCutInstance (edges : List Edge) (c : Nat) : List Bool :=
+  encodeNat c ++ (edges.flatMap edgeVars).flatMap encodeVar
 
 /-- The encoding of a cover instance: the bound and the three list lengths in unary, then the
 vertices of the weights (each followed by its weight as a string of ones), the edges and the
@@ -76,17 +76,18 @@ def encodeCover (I : CoverInstance) : List Bool :=
     ((I.weight.flatMap (fun p => [p.1, List.replicate p.2 true])) ++
       I.edges.flatMap edgeVars ++ I.indep.flatMap edgeVars).flatMap encodeVar
 
-/-- Exact Cut: a list of edges without loops and a number `k` such that some set of vertices has
-exactly `k` edges with exactly one endpoint in it. -/
-def exactCutLang : Set (List Bool) :=
-  {bits | ∃ (edges : List Edge) (k : Nat), encodeCutInstance edges k = bits ∧ NoLoops edges ∧
-    ∃ S : Finset Variable, cutSize edges S = k}
+/-- MAX-CUT: a list of edges without loops and a number `c` such that some set of vertices has at
+least `c` edges with exactly one endpoint in it. -/
+def maxCutLang : Set (List Bool) :=
+  {bits | ∃ (edges : List Edge) (c : Nat), encodeCutInstance edges c = bits ∧ NoLoops edges ∧
+    ∃ S : Finset Variable, c ≤ cutSize edges S}
 
-/-- Minimum-weight vertex cover with independence edges on bipartite graphs: a cover instance whose
-graph is bipartite and for which some feasible selection has weight at most the bound. -/
+/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs: a cover
+instance whose graph is bipartite and for which some feasible selection has weight at least the
+bound. -/
 def bipCoverLang : Set (List Bool) :=
   {bits | ∃ I : CoverInstance, encodeCover I = bits ∧ I.Bipartite ∧
-    ∃ S : Finset Variable, I.Feasible S ∧ I.weightOf S ≤ I.bound}
+    ∃ S : Finset Variable, I.Feasible S ∧ I.bound ≤ I.weightOf S}
 
 /-! ### Complexity classes on bit strings -/
 
@@ -180,9 +181,9 @@ theorem flatMap_edgeVars_inj : ∀ {L L' : List Edge},
     obtain ⟨h1, h2⟩ := List.append_inj h (by simp [edgeVars])
     rw [edgeVars_inj h1, flatMap_edgeVars_inj h2]
 
-theorem encodeCutInstance_inj {L L' : List Edge} {k k' : Nat}
-    (h : encodeCutInstance L k = encodeCutInstance L' k') : L = L' ∧ k = k' := by
-  obtain ⟨hk, he⟩ := encodeNat_append_inj h
-  exact ⟨flatMap_edgeVars_inj (flatMap_encodeVar_inj he), hk⟩
+theorem encodeCutInstance_inj {L L' : List Edge} {c c' : Nat}
+    (h : encodeCutInstance L c = encodeCutInstance L' c') : L = L' ∧ c = c' := by
+  obtain ⟨hc, he⟩ := encodeNat_append_inj h
+  exact ⟨flatMap_edgeVars_inj (flatMap_encodeVar_inj he), hc⟩
 
 end Patricia
