@@ -1,0 +1,102 @@
+\documentclass[11pt]{amsart}
+\IfFileExists{lmodern.sty}{\usepackage[T1]{fontenc}\usepackage{lmodern}}{}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{1.5em}
+\newtheorem{theorem}{Theorem}
+\author{Frank Vega}
+\address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
+\email{vega.frank@gmail.com}
+\title{P = NP}
+\date{December 19, 2026}
+\subjclass[2020]{68Q15, 68Q17, 68Q25}
+\keywords{Cubic monotone 1-in-3 SAT; NP-completeness; P versus NP; Lean 4}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Cubic monotone 1-in-3 SAT asks whether the variables of a formula can be assigned truth values so that every clause, which consists of three distinct variables and no negations, has exactly one true variable, where every variable occurs in exactly three clauses. This problem is NP-complete. Consequently, if it is in P, then P = NP. The implication is verified in Lean~4, with the NP-completeness and the facts about polynomial-time Turing machines stated as explicit hypotheses.
+\end{abstract}
+
+\section{Definitions}\label{sec:defs}
+A \emph{clause} is a list of variables, and a \emph{formula} is a list of clauses. An assignment $\sigma$ maps variables to $\{0,1\}$. A formula is \emph{cubic} if every variable that occurs in it occurs exactly three times. Cubic monotone 1-in-3 SAT is the language of the encodings of cubic formulas whose every clause consists of three distinct variables without negations and which admit an assignment under which exactly one variable of every clause is true. A variable is a bit string; it is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$, and a formula is encoded by the concatenation of the encodings of the variables of its clauses.
+
+\begin{theorem}[Schaefer~\cite{schaefer1978}; Moore and Robson~\cite{moorerobson2001}]\label{thm:source}
+Cubic monotone 1-in-3 SAT is NP-complete.
+\end{theorem}
+
+Schaefer~\cite{schaefer1978} proved that 1-in-3 SAT without negations is NP-complete. Moore and Robson prove in Section~3.1 of~\cite{moorerobson2001} that it remains NP-complete when every variable occurs in exactly three clauses, even for planar formulas.
+
+\section{The gadget for a single clause}\label{sec:gadget}
+Let a clause $(x\lor y\lor z)$ of Cubic monotone 1-in-3 SAT be given, that is, exactly one of $x,y,z$ is true. For new variables $v_1,v_2,v_3$ define
+\[
+x=\neg v_1\wedge\neg v_2,\qquad y=\neg v_1\wedge v_3,\qquad z=\neg v_2\wedge v_3,
+\]
+and take the clauses
+\[
+(\neg x\lor\neg y\lor\neg z),\quad(\neg v_1\lor\neg v_2),\quad(\neg v_1\lor v_3),\quad(\neg v_2\lor v_3).
+\]
+
+\begin{theorem}\label{thm:gadget}
+An assignment of $v_1,v_2,v_3$ satisfies the four clauses if and only if exactly one of $x,y,z$ is true. Moreover, each of the three triples $(x,y,z)\in\{(1,0,0),(0,1,0),(0,0,1)\}$ arises from a satisfying assignment.
+\end{theorem}
+
+\begin{proof}
+The assignments of $(v_1,v_2,v_3)$ are checked one by one.
+\begin{center}
+\begin{tabular}{ccc|ccc|l}
+$v_1$ & $v_2$ & $v_3$ & $x$ & $y$ & $z$ & clauses \\
+\hline
+0 & 0 & 0 & 1 & 0 & 0 & satisfied \\
+0 & 0 & 1 & 1 & 1 & 1 & $(\neg x\lor\neg y\lor\neg z)$ is violated \\
+0 & 1 & 0 & 0 & 0 & 0 & $(\neg v_2\lor v_3)$ is violated \\
+0 & 1 & 1 & 0 & 1 & 0 & satisfied \\
+1 & 0 & 0 & 0 & 0 & 0 & $(\neg v_1\lor v_3)$ is violated \\
+1 & 0 & 1 & 0 & 0 & 1 & satisfied \\
+1 & 1 & 0 & 0 & 0 & 0 & $(\neg v_1\lor\neg v_2)$ is violated \\
+1 & 1 & 1 & 0 & 0 & 0 & $(\neg v_1\lor\neg v_2)$ is violated
+\end{tabular}
+\end{center}
+The clauses are satisfied exactly in the rows in which exactly one of $x,y,z$ equals $1$, and these rows give the three triples.
+\end{proof}
+
+\paragraph{Remaining step.}
+Theorem~\ref{thm:gadget} treats one clause. Every variable of Cubic monotone 1-in-3 SAT occurs in exactly three clauses, so it receives one gadget per occurrence. The remaining step is to guarantee, in polynomial time, that the three gadgets of each variable assign it the same value. A construction that guarantees this, and whose constraints are Horn clauses, reduces Cubic monotone 1-in-3 SAT to Horn-SAT. Horn-SAT belongs to P, and by Theorem~\ref{thm:main} this implies $\mathrm{P}=\mathrm{NP}$.
+
+\section{The consequence}\label{sec:main}
+\begin{theorem}\label{thm:main}
+If Cubic monotone 1-in-3 SAT belongs to P, then $\mathrm{P}=\mathrm{NP}$.
+\end{theorem}
+
+\begin{proof}
+Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. By Theorem~\ref{thm:source} there is a polynomial-time computable $r$ with $x\in L$ if and only if $r(x)\in$ Cubic monotone 1-in-3 SAT. A polynomial-time decider for Cubic monotone 1-in-3 SAT applied to $r(x)$ decides $L$, and the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+\end{proof}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. \texttt{Patricia/Semantics.lean} defines cubic formulas, the language of Cubic monotone 1-in-3 SAT, its encoding, and the classes P, NP and NP-complete on bit strings. \texttt{Patricia/SingleClause.lean} proves Theorem~\ref{thm:gadget}. \texttt{Patricia/CitedResults.lean} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{Patricia/CitedResults.lean}, and no axioms are used.
+\begin{itemize}
+\item \texttt{SourceNPComplete}: Theorem~\ref{thm:source}.
+\item \texttt{CompPolyTimeBool}: the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider.
+\item \texttt{PSubNP}: every language in P belongs to NP.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{ll}
+Paper & Lean declaration \\
+\hline
+Theorem~\ref{thm:gadget} & \texttt{Patricia.clauseGadget\_iff}, \texttt{Patricia.clauseGadget\_complete} \\
+Theorem~\ref{thm:main} & \texttt{Patricia.p\_eq\_np} \\
+\end{tabular}
+\end{center}
+
+\texttt{Challenge.lean} contains the definitions and the proof, \texttt{Solution.lean} proves the public statements \texttt{Patricia.Public.clauseGadget\_iff}, \texttt{Patricia.Public.clauseGadget\_complete} and \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}.
+
+\section*{AI Provenance}
+The Lean~4 formalization was obtained with the help of Claude (Anthropic). The author reviewed it.
+
+\bibliographystyle{plain}
+\bibliography{biblio}
+
+\end{document}

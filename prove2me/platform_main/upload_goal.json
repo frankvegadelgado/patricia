@@ -1,0 +1,7 @@
+{
+ "definition_name": "Patricia_Cited_Defs",
+ "theorem_name": "Patricia.p_eq_np",
+ "slug": "Patricia_p_eq_np",
+ "preamble": "import Mathlib\nimport Definitions.Def_Patricia_Cited_Defs\nopen Patricia",
+ "formal_statement": "theorem Patricia.p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP)\n    (hNPC : SourceNPComplete) (hP : InP cubicOneInThreeSat) :\n    {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by sorry\n"
+}
