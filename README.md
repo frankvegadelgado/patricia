@@ -35,13 +35,7 @@ Lean 4 formalization and manuscript (`doc/paper.tex`). MAX-CUT (some vertex set 
 
 The theorem `Patricia.p_eq_np` is uploaded to Prove2.me with the title `P = NP`. The tree `prove2me/platform_main` is generated from the Lean sources by `prove2me/generate.py` (workflow `.github/workflows/thm-main.yml`) and uploaded by `prove2me/upload.py`.
 
-## Building and verifying
-
-```bash
-lake build
-python3 scripts/check-lean-sources.py
-bash scripts/verify-comparator.sh
-```
+Theorem page: https://prove2.me/theorems/40f4b928-9482-5096-8c10-02b8fe24faf1
 
 ## Compiling the paper
 

@@ -23,6 +23,6 @@ Theorem `thm:main`: **if MAX-CUT reduces in polynomial time to unconstrained max
 - **Stated as hypotheses in Lean:** the composition of a polynomial-time computable map with a decider is polynomial-time (`CompPolyTimeBool`), and every language in P is in NP (`PSubNP`).
 - **Not formalized:** the running time of any Turing machine.
 
-## Toolchain
+## Prove2.me
 
-Lean `v4.33.1` with the Mathlib revision fixed in `lakefile.toml`.
+The theorem `Patricia.p_eq_np` is on Prove2.me: https://prove2.me/theorems/40f4b928-9482-5096-8c10-02b8fe24faf1
