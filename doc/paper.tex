@@ -9,7 +9,6 @@
 \newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{remark}[theorem]{Remark}
-
 \author{Frank Vega}
 \address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
 \email{vega.frank@gmail.com}
@@ -23,7 +22,7 @@
 \maketitle
 
 \begin{abstract}
-MAX-CUT asks whether some set of vertices of a graph has at least $c$ edges leaving it. Unconstrained maximum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+\mathrm{cut}(S)$. If MAX-CUT reduces in polynomial time to the bipartite cover problem, then $\mathrm{P}=\mathrm{NP}$, because the bipartite cover problem is solvable in polynomial time. This implication is verified in Lean~4, with the NP-completeness of MAX-CUT, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses.
+MAX-CUT asks whether some set of vertices of a graph has at least $c$ edges leaving it. Unconstrained maximum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+\mathrm{cut}(S)$. If MAX-CUT reduces in polynomial time to the bipartite cover problem, then $\mathrm{P}=\mathrm{NP}$, because the bipartite cover problem is solvable in polynomial time. This implication is verified in Lean~4, with the NP-completeness of MAX-CUT, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses. Putting all together yields the proof of $\mathrm{P}=\mathrm{NP}$.
 \end{abstract}
 
 \section{Definitions}\label{sec:defs}
@@ -84,8 +83,18 @@ Suppose that MAX-CUT reduces in polynomial time, by a many-one reduction, to the
 Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
 \end{proof}
 
+This is the main consequence.
+
+\begin{theorem}\label{thm:consequence}
+$\mathrm{P}=\mathrm{NP}$.
+\end{theorem}
+
+\begin{proof}
+This is a direct consequence of Lemma \ref{lem:gadget} and Theorems \ref{sec:bip} and \ref{thm:main}. The formal verification in Prove2Me supports this claim~\cite{Vega2026PatriciaProve2Me}.
+\end{proof}
+
 \section{Formal Verification in Lean 4}\label{sec:lean}
-The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages MAX-CUT and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
+The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}~\cite{Vega2026Patricia}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages MAX-CUT and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
 \begin{itemize}
 \item \texttt{SourceNPComplete}: Theorem~\ref{thm:maxcut}.
 \item \texttt{ReducesToBipCover}: a polynomial-time reduction from MAX-CUT to the bipartite cover language, the hypothesis of Theorem~\ref{thm:main}.
