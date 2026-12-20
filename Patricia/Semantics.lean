@@ -5,62 +5,88 @@ public import Mathlib
 @[expose] public section
 
 /-!
-# MAX-CUT and monotone MAX-2SAT as languages of bit strings
+# Exact Cut and minimum-weight vertex cover with independence edges on bipartite graphs
 
-A variable is a bit string. An instance is a threshold `k` and a list of triples `(s, u, v)`.
-For MAX-CUT the triple `(true, u, v)` is the edge `{u, v}` and the instance asks for a
-partition of the vertices in which at least `k` edges cross. For monotone MAX-2SAT the triple
-`(true, u, v)` is the clause `(u ∨ v)`, the triple `(false, u, v)` is the clause `(¬u ∨ ¬v)`,
-and the instance asks for an assignment satisfying at least `k` clauses.
+A graph is a list of edges between vertices, and a vertex is a bit string. An instance of Exact Cut
+is a list of edges without loops and a number `k`. An instance of the cover problem is a list of
+vertex weights, a list of ordinary edges (at least one endpoint selected), a list of independence
+edges (exactly one endpoint selected) and a bound `k` on the total weight of the selected vertices.
 -/
 
 namespace Patricia
 
-/-- Variable identifiers (vertices of the graph, variables of the formula) are bit strings. -/
+/-- Vertices are bit strings. -/
 abbrev Variable := List Bool
 
-/-- A sign and two variables. -/
-abbrev Triple := Bool × Variable × Variable
-
-/-- An edge of a graph. -/
+/-- An edge between two vertices. -/
 abbrev Edge := Variable × Variable
 
-/-- The number of edges whose endpoints lie on different sides of `side`. -/
-def cutSize (side : Variable → Bool) (edges : List Edge) : ℕ :=
-  edges.countP (fun e => side e.1 != side e.2)
+/-- No edge is a loop. -/
+def NoLoops (edges : List Edge) : Prop := ∀ e ∈ edges, e.1 ≠ e.2
 
-/-- The clause `(u ∨ v)` for the sign `true` and `(¬u ∨ ¬v)` for the sign `false`. -/
-def clauseSat (assignment : Variable → Bool) (clause : Triple) : Bool :=
-  if clause.1 then assignment clause.2.1 || assignment clause.2.2
-  else !assignment clause.2.1 || !assignment clause.2.2
+/-- The number of edges with exactly one endpoint in `S`. -/
+def cutSize (edges : List Edge) (S : Finset Variable) : Nat :=
+  (edges.filter (fun e => decide (¬ (e.1 ∈ S ↔ e.2 ∈ S)))).length
 
-/-- The number of satisfied clauses. -/
-def satCount (assignment : Variable → Bool) (clauses : List Triple) : ℕ :=
-  clauses.countP (clauseSat assignment)
+/-- An instance of the cover problem. -/
+structure CoverInstance where
+  weight : List (Variable × Nat)
+  edges : List Edge
+  indep : List Edge
+  bound : Nat
 
-/-- An edge as a triple. -/
-def edgeTriple (e : Edge) : Triple := (true, e.1, e.2)
+/-- The total weight of the vertices of `S`. -/
+def CoverInstance.weightOf (I : CoverInstance) (S : Finset Variable) : Nat :=
+  ((I.weight.filter (fun p => decide (p.1 ∈ S))).map Prod.snd).sum
+
+/-- `S` is a feasible selection: every ordinary edge has an endpoint in `S` and every independence
+edge has exactly one endpoint in `S`. -/
+def CoverInstance.Feasible (I : CoverInstance) (S : Finset Variable) : Prop :=
+  (∀ e ∈ I.edges, e.1 ∈ S ∨ e.2 ∈ S) ∧ (∀ e ∈ I.indep, ¬ (e.1 ∈ S ↔ e.2 ∈ S))
+
+/-- The graph of the ordinary and independence edges is bipartite: some two-colouring gives
+different colours to the endpoints of every edge. -/
+def CoverInstance.Bipartite (I : CoverInstance) : Prop :=
+  ∃ colour : Variable → Bool,
+    (∀ e ∈ I.edges, colour e.1 ≠ colour e.2) ∧ (∀ e ∈ I.indep, colour e.1 ≠ colour e.2)
 
 /-! ### Encoding -/
 
-/-- A variable is a sequence of pairs `1 b` for its bits followed by a terminating `0`. -/
+/-- A vertex is a sequence of pairs `1 b` for its bits followed by a terminating `0`. -/
 def encodeVar (var : Variable) : List Bool :=
   var.flatMap (fun bit => [true, bit]) ++ [false]
 
-/-- A sign as a variable. -/
-def signVar (sign : Bool) : Variable := if sign then [true] else []
+/-- A natural number in unary, terminated by `0`. -/
+def encodeNat (k : Nat) : List Bool := List.replicate k true ++ [false]
 
-/-- The three variables of a triple. -/
-def tripleVars (t : Triple) : List Variable := [signVar t.1, t.2.1, t.2.2]
+/-- The endpoints of an edge. -/
+def edgeVars (e : Edge) : List Variable := [e.1, e.2]
 
-/-- The encoding of the threshold `k` in unary followed by the triples. -/
-def encodeInstance (k : ℕ) (triples : List Triple) : List Bool :=
-  (List.replicate k true :: triples.flatMap tripleVars).flatMap encodeVar
+/-- The encoding of an Exact Cut instance: the number `k` followed by the endpoints of the edges,
+each vertex encoded by `encodeVar`. -/
+def encodeCutInstance (edges : List Edge) (k : Nat) : List Bool :=
+  encodeNat k ++ (edges.flatMap edgeVars).flatMap encodeVar
 
-/-- MAX-CUT: there is a partition of the vertices in which at least `k` edges cross. -/
-def maxCutLang : Set (List Bool) :=
-  {bits | ∃ (k : ℕ) (edges : List Edge), encodeInstance k (edges.map edgeTriple) = bits ∧
-    ∃ side : Variable → Bool, k ≤ cutSize side edges}
+/-- The encoding of a cover instance: the bound and the three list lengths in unary, then the
+vertices of the weights (each followed by its weight as a string of ones), the edges and the
+independence edges, each vertex encoded by `encodeVar`. -/
+def encodeCover (I : CoverInstance) : List Bool :=
+  encodeNat I.bound ++ encodeNat I.weight.length ++ encodeNat I.edges.length ++
+    encodeNat I.indep.length ++
+    ((I.weight.flatMap (fun p => [p.1, List.replicate p.2 true])) ++
+      I.edges.flatMap edgeVars ++ I.indep.flatMap edgeVars).flatMap encodeVar
+
+/-- Exact Cut: a list of edges without loops and a number `k` such that some set of vertices has
+exactly `k` edges with exactly one endpoint in it. -/
+def exactCutLang : Set (List Bool) :=
+  {bits | ∃ (edges : List Edge) (k : Nat), encodeCutInstance edges k = bits ∧ NoLoops edges ∧
+    ∃ S : Finset Variable, cutSize edges S = k}
+
+/-- Minimum-weight vertex cover with independence edges on bipartite graphs: a cover instance whose
+graph is bipartite and for which some feasible selection has weight at most the bound. -/
+def bipCoverLang : Set (List Bool) :=
+  {bits | ∃ I : CoverInstance, encodeCover I = bits ∧ I.Bipartite ∧
+    ∃ S : Finset Variable, I.Feasible S ∧ I.weightOf S ≤ I.bound}
 
 /-! ### Complexity classes on bit strings -/
 
@@ -90,6 +116,20 @@ def NPComplete (language : Set Bits) : Prop :=
   InNP language ∧ ∀ source : Set Bits, InNP source → PolyTimeManyOneReduces source language
 
 /-! ### The encoding is injective -/
+
+theorem encodeNat_append_inj : ∀ {k k' : Nat} {r r' : List Bool},
+    encodeNat k ++ r = encodeNat k' ++ r' → k = k' ∧ r = r'
+  | 0, 0, r, r', h => by simpa [encodeNat] using h
+  | 0, k' + 1, r, r', h => by simp [encodeNat, List.replicate_succ] at h
+  | k + 1, 0, r, r', h => by simp [encodeNat, List.replicate_succ] at h
+  | k + 1, k' + 1, r, r', h => by
+    simp only [encodeNat, List.replicate_succ, List.cons_append, List.cons.injEq,
+      true_and] at h
+    have := encodeNat_append_inj (k := k) (k' := k') (r := r) (r' := r') (by
+      simpa [encodeNat] using h)
+    obtain ⟨h1, h2⟩ := this
+    subst h1
+    exact ⟨rfl, h2⟩
 
 theorem encodeVar_append_inj : ∀ {v v' : Variable} {r r' : List Bool},
     encodeVar v ++ r = encodeVar v' ++ r' → v = v' ∧ r = r'
@@ -123,31 +163,26 @@ theorem flatMap_encodeVar_inj : ∀ {vs vs' : List Variable},
     subst h1
     rw [flatMap_encodeVar_inj h2]
 
-theorem tripleVars_inj {t t' : Triple} (h : tripleVars t = tripleVars t') : t = t' := by
-  obtain ⟨s, u, v⟩ := t
-  obtain ⟨s', u', v'⟩ := t'
-  simp only [tripleVars, List.cons.injEq, and_true] at h
-  obtain ⟨hs, hu, hv⟩ := h
-  have : s = s' := by
-    cases s <;> cases s' <;> simp [signVar] at hs ⊢
-  subst this; subst hu; subst hv; rfl
+theorem edgeVars_inj {e e' : Edge} (h : edgeVars e = edgeVars e') : e = e' := by
+  obtain ⟨u, v⟩ := e
+  obtain ⟨u', v'⟩ := e'
+  simp only [edgeVars, List.cons.injEq, and_true] at h
+  obtain ⟨hu, hv⟩ := h
+  subst hu; subst hv; rfl
 
-theorem flatMap_tripleVars_inj : ∀ {L L' : List Triple},
-    L.flatMap tripleVars = L'.flatMap tripleVars → L = L'
+theorem flatMap_edgeVars_inj : ∀ {L L' : List Edge},
+    L.flatMap edgeVars = L'.flatMap edgeVars → L = L'
   | [], [], _ => rfl
-  | [], t :: L', h => by simp [tripleVars] at h
-  | t :: L, [], h => by simp [tripleVars] at h
+  | [], t :: L', h => by simp [edgeVars] at h
+  | t :: L, [], h => by simp [edgeVars] at h
   | t :: L, t' :: L', h => by
     simp only [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [tripleVars])
-    rw [tripleVars_inj h1, flatMap_tripleVars_inj h2]
+    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [edgeVars])
+    rw [edgeVars_inj h1, flatMap_edgeVars_inj h2]
 
-theorem encodeInstance_inj {k k' : ℕ} {L L' : List Triple}
-    (h : encodeInstance k L = encodeInstance k' L') : k = k' ∧ L = L' := by
-  have h1 := flatMap_encodeVar_inj h
-  simp only [List.cons.injEq] at h1
-  obtain ⟨hk, hL⟩ := h1
-  refine ⟨?_, flatMap_tripleVars_inj hL⟩
-  simpa using congrArg List.length hk
+theorem encodeCutInstance_inj {L L' : List Edge} {k k' : Nat}
+    (h : encodeCutInstance L k = encodeCutInstance L' k') : L = L' ∧ k = k' := by
+  obtain ⟨hk, he⟩ := encodeNat_append_inj h
+  exact ⟨flatMap_edgeVars_inj (flatMap_encodeVar_inj he), hk⟩
 
 end Patricia

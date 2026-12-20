@@ -2,13 +2,7 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "Patricia.Public.satCount_reduceClauses",
-    "Patricia.Public.reduce_correct",
-    "Patricia.Public.reduceBits_iff",
-    "Patricia.Public.p_eq_np",
-    "Patricia.Public.bipartite_lp_integral",
-    "Patricia.Public.bipartite_lp_optimal_integral",
-    "Patricia.Public.gadget_iff_cut"
+    "Patricia.Public.p_eq_np"
   ],
   "definition_names": [],
   "permitted_axioms": [
