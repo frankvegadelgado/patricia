@@ -58,11 +58,11 @@ def call(method, path, token=None, body=None, form=None):
 
 definition_body = {'definition_name': DEF, 'definition_title': meta.get('definition_title', "MAX NAE-3SAT and MAX-XOROR instances, the gadget instance Xi(Phi), optima, NaeRatio and GapReduction"),
                    'definition': defs_src, 'natural_language_statement': meta.get('definition_nl', DEF_NL), 'source': paper,
-                   'tags': ['patricia-monotone3in6'], 'private': private}
+                   'tags': ['patricia'], 'private': private}
 THM_NL = meta.get('natural_language_statement', THM_NL); EXPL = meta.get('explanation', EXPL)
 problem_body = {'theorem_name': THM, 'theorem_title': meta.get('theorem_title', "P = NP under the MAX-XOROR Gap-Hardness Hypothesis on the gadget family F"),
                 'formal_statement': goal['formal_statement'], 'natural_language_statement': THM_NL,
-                'preamble': goal['preamble'], 'source': paper + '#L' + str(meta.get('source_line', 1)), 'tags': ['patricia-monotone3in6'], 'private': private}
+                'preamble': goal['preamble'], 'source': paper + '#L' + str(meta.get('source_line', 1)), 'tags': ['patricia'], 'private': private}
 
 print('mode:', 'EXECUTE' if args.execute else 'DRY RUN', '| visibility:', 'private' if private else 'PUBLIC')
 print('definition:', DEF, len(defs_src), 'chars'); print('theorem:', THM); print('solution:', len(sol_src), 'chars'); print('source:', paper)
