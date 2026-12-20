@@ -14,3 +14,6 @@ lean_lib «Definitions» where
 @[default_target]
 lean_lib «Theorems» where
   globs := #[.submodules `Theorems]
+
+lean_lib «Solutions» where
+  globs := #[.submodules `Solutions]
