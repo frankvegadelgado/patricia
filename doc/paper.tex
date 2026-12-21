@@ -12,7 +12,7 @@
 \author{Frank Vega}
 \address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
 \email{vega.frank@gmail.com}
-\title{P = NP}
+\title{P vs NP}
 \date{December 20, 2026}
 \subjclass[2020]{68Q15, 68Q17, 68Q25}
 \keywords{MAX-CUT; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP; Lean 4}
@@ -80,7 +80,7 @@ Suppose that MAX-CUT reduces in polynomial time, by a many-one reduction, to the
 \end{theorem}
 
 \begin{proof}
-Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$. The formal verification in Prove2Me supports this claim~\cite{Vega2026PatriciaProve2Me}.
 \end{proof}
 
 This is the main consequence.
@@ -90,7 +90,19 @@ $\mathrm{P}=\mathrm{NP}$.
 \end{theorem}
 
 \begin{proof}
-This is a direct consequence of Lemma \ref{lem:gadget} and Theorems \ref{sec:bip} and \ref{thm:main}. The formal verification in Prove2Me supports this claim~\cite{Vega2026PatriciaProve2Me}.
+We establish a polynomial-time many-one reduction from MAX-CUT to the bipartite cover language, from which $\mathrm{P}=\mathrm{NP}$ follows by Theorem~\ref{thm:main}.
+
+Let $(G,c)$ be an instance of MAX-CUT, where $G=(V,E)$ has $m=|E|$ edges. In polynomial time we construct the bipartite cover instance $B(G)$ of Lemma~\ref{lem:gadget}, together with the weight bound $b = 2m + c$. By Lemma~\ref{lem:gadget}, $B(G)$ is bipartite, and for every edge $e=(u,v)\in E$ the active portion of its chain $N_u - r_e - u_e - w_e - v_e - s_e - N_v$ carries weights $1, 2, 1$ on $u_e, w_e, v_e$, respectively, while $N_x, r_e, s_e$ carry weight $0$.
+
+For any feasible cover $T$ of $B(G)$, let $S = \{x\in V : N_x\in T\}$. Equivalently, we assign value $1$ to each vertex representing $N_v$ that belongs to $T$ and $0$ to the remaining vertices in $V$. The independence edges along the chain of $e=(u,v)$ enforce that $u_e\in T \iff u\in S$ and $v_e\in T \iff v\in S$. Consequently:
+\begin{itemize}
+    \item If $u,v\in S$ (both endpoints selected), the contribution of the edge $e$ is at least $1+1=2$ (from $u_e$ and $v_e$).
+    \item If $u,v\notin S$ (neither endpoint selected), the ordinary edges $u_ew_e$ and $w_ev_e$ force $w_e\in T$, contributing at least $2$.
+    \item If exactly one of $u,v$ is in $S$ (the edge $e$ is cut by $S$), one of $u_e, v_e$ is in $T$ and the other is outside $T$, which forces $w_e\in T$ as well, yielding a contribution of $1+2=3$.
+\end{itemize}
+Summing over all $m$ edges, maximizing the total weight of a feasible cover favors cutting edges (weight $3$ rather than $2$), and by Lemma~\ref{lem:gadget} every $S\subseteq V$ is realized by a feasible cover $T_S$ of weight exactly $2m + \mathrm{cut}(S)$, while every feasible cover $T$ inducing $S$ has weight at least $2m + \mathrm{cut}(S)$.
+
+Subtracting $2m$ from the total weight yields the cut size $\mathrm{cut}(S)$. Therefore, $B(G)$ admits a feasible cover of weight at least $2m + c$ if and only if $G$ admits a cut $S\subseteq V$ with $\mathrm{cut}(S) \ge c$. Since $B(G)$ is bipartite and constructible in polynomial time, MAX-CUT reduces in polynomial time to the bipartite cover language. Combining this reduction with Lemma~\ref{lem:gadget}, Theorem~\ref{thm:bipP}, and Theorem~\ref{thm:main} yields $\mathrm{P}=\mathrm{NP}$.
 \end{proof}
 
 \section{Formal Verification in Lean 4}\label{sec:lean}
@@ -116,7 +128,7 @@ Theorem~\ref{thm:bipP} & \texttt{BipCoverInP} \\
 \texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}. Theorems~\ref{thm:maxcut} and~\ref{thm:bipP} are stated in \texttt{CitedResults}, the first as cited and the second as proved in the paper; Lemma~\ref{lem:gadget} is proved in the paper.
 
 \section*{AI Provenance}
-The author would like to thank Royce Ortiz for his support, which made it possible for the author to have access to the AI tool used in this work. The author used Claude Sonnet 5.5 to assist in deriving the proofs, in writing the Lean 4 formalization, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
+The author would like to thank Royce Ortiz for his support, which made it possible for the author to have access to the AI tool used in this work. The author used Claude Sonnet 5.5 to assist in deriving the proofs, in writing the Lean 4 formalization, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication. Gemini was used to assist in formalizing the $\mathrm{P}=\mathrm{NP}$ argument, without any Lean code included.
 
 \bibliographystyle{plain}
 \bibliography{biblio}
