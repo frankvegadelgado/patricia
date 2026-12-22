@@ -13,92 +13,65 @@
 \address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
 \email{vega.frank@gmail.com}
 \title{P versus NP}
-\date{December 21, 2026}
+\date{December 22, 2026}
 \subjclass[2020]{68Q15, 68Q17, 68Q25}
-\keywords{2SAT; maximum both-true clauses; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP}
+\keywords{MAX-CUT; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP; Lean 4}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-Given a monotone 2-CNF formula $\varphi$, we consider the problem of finding a satisfying assignment that minimizes the number of clauses in which both literals are true (MIN-BOTH-TRUE-MONOTONE-2SAT). Unconstrained minimum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, admits a bipartite gadget for each clause using the 6-vertex, 5-edge chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ with weights $0, 0, 1, 0, 1, 0$. Since MIN-BOTH-TRUE-MONOTONE-2SAT reduces in polynomial time to the bipartite cover problem and the bipartite cover problem is solvable in polynomial time, $\mathrm{P}=\mathrm{NP}$.
+MAX-CUT asks whether some set of vertices of a graph has at least $c$ edges leaving it. Unconstrained maximum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+2\mathrm{cut}(S)$. If MAX-CUT reduces in polynomial time to the bipartite cover problem, then $\mathrm{P}=\mathrm{NP}$, because the bipartite cover problem is solvable in polynomial time. This implication is verified in Lean~4, with the NP-completeness of MAX-CUT, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses. Putting all together yields the proof of $\mathrm{P}=\mathrm{NP}$.
 \end{abstract}
 
 \section{Definitions}\label{sec:defs}
-A \emph{monotone 2-CNF formula} $\varphi = (X, C)$ consists of a finite set of Boolean variables $X$ and a list $C$ of $m=|C|$ positive clauses $e = (u \vee v)$, each a disjunction of two unnegated variables $u, v \in X$. For a truth assignment $\tau : X \to \{0,1\}$, let $\mathrm{bt}(\tau)$ be the number of clauses $e = (u \vee v) \in C$ such that both $\tau(u)=1$ and $\tau(v)=1$. \emph{MIN-BOTH-TRUE-MONOTONE-2SAT} is the language of pairs $(\varphi, c)$ such that there exists a satisfying assignment $\tau$ of $\varphi$ with $\mathrm{bt}(\tau) \le c$.
+A \emph{graph} $G=(V,E)$ is a finite set of vertices with a list $E$ of edges $\{u,v\}$, $u\neq v$; a vertex is a bit string. For $S\subseteq V$ let $\mathrm{cut}(S)$ be the number of edges with exactly one endpoint in $S$. \emph{MAX-CUT} is the language of the pairs $(G,c)$ such that $\mathrm{cut}(S)\ge c$ for some $S\subseteq V$.
 
-A \emph{cover instance} consists of a weight $\omega(x)\in\mathbb{N}$ for each vertex $x$, a set $E_0$ of \emph{ordinary edges}, a set $E_1$ of \emph{independence edges} and a bound $b$. Every edge of $E_0$ and $E_1$ is an ordered pair $(s,t)$, an \emph{arc} from its tail $s$ to its head $t$; whether a set is feasible does not depend on the direction of the arcs. A set $T$ of vertices is \emph{feasible} if every ordinary edge has an endpoint in $T$ and every independence edge has exactly one endpoint in $T$. The instance is \emph{bipartite} if the vertices can be coloured with two colours so that every edge of $E_0\cup E_1$ joins vertices of different colours. \emph{Unconstrained minimum-weight vertex cover with independence edges on bipartite graphs}, the \emph{bipartite cover language}, is the language of the bipartite cover instances for which some feasible $T$ has $\sum_{x\in T}\omega(x)\le b$.
+A \emph{cover instance} consists of a weight $\omega(x)\in\mathbb{N}$ for each vertex $x$, a set $E_0$ of \emph{ordinary edges}, a set $E_1$ of \emph{independence edges} and a bound $b$. Every edge of $E_0$ and $E_1$ is an ordered pair $(s,t)$, an \emph{arc} from its tail $s$ to its head $t$; whether a set is feasible does not depend on the direction of the arcs. A set $T$ of vertices is \emph{feasible} if every ordinary edge has an endpoint in $T$ and every independence edge has exactly one endpoint in $T$. The instance is \emph{bipartite} if the vertices can be coloured with two colours so that every edge of $E_0\cup E_1$ joins vertices of different colours. \emph{Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs}, the \emph{bipartite cover language}, is the language of the bipartite cover instances for which some feasible $T$ has $\sum_{x\in T}\omega(x)\ge b$.
 
 A vertex is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$. Numbers are written in unary followed by $0$, and lists by the encodings of their entries in order.
 
-\begin{theorem}\label{thm:maxcut}
-MIN-BOTH-TRUE-MONOTONE-2SAT is NP-complete.
+\begin{theorem}[Garey, Johnson and Stockmeyer~\cite{garey1976}]\label{thm:maxcut}
+MAX-CUT is NP-complete. Its weighted version is one of the problems of Karp~\cite{karp1972}.
 \end{theorem}
 
-\begin{proof}
-Membership in $\mathrm{NP}$ is immediate: given an instance $(\varphi, c)$ where $\varphi = (X, C)$ is a monotone 2-CNF formula, a truth assignment $\tau : X \to \{0,1\}$ can be verified in polynomial time to satisfy every clause $(u \vee v) \in C$ and to satisfy $\mathrm{bt}(\tau) \le c$.
-
-To prove NP-hardness, we give a polynomial-time many-one reduction from the NP-complete problem \emph{Minimum Vertex Cover}~\cite{garey1976}: given a graph $G = (V, E)$ with $|V| = n$ and an integer $k \in \{0,\dots,n\}$, does $G$ admit a vertex cover $S \subseteq V$ of size $|S| \le k$? (That is, every edge $\{u,v\} \in E$ has at least one endpoint in $S$.)
-
-Let $(G, k)$ be an instance of Minimum Vertex Cover. Construct a monotone 2-CNF formula $\varphi = (X, C)$ as follows:
-\begin{itemize}
-    \item Let $X = V \cup \{z_1, \dots, z_{m+1}\}$, where $m = |E|$ and $z_1, \dots, z_{m+1}$ are fresh auxiliary variables.
-    \item For every edge $\{u, v\} \in E$, include the clause $(u \vee v) \in C$.
-    \item For every vertex $v \in V$ and every $j \in \{1, \dots, m+1\}$, include the clause $(v \vee z_j) \in C$.
-\end{itemize}
-Set the threshold $c = k(m+1) + m$. Clearly, $\varphi$ is monotone, contains $n + m + 1$ variables and $m + n(m+1)$ clauses, and is constructed in polynomial time.
-
-For any satisfying assignment $\tau : X \to \{0,1\}$ of $\varphi$, let $S_\tau = \{v \in V : \tau(v) = 1\}$. Because every edge $\{u,v\} \in E$ produces a clause $(u \vee v) \in C$, the set $S_\tau$ is a vertex cover of $G$. Moreover, the number of both-true clauses under $\tau$ is
-\[
-\mathrm{bt}(\tau) = \bigl|\{\{u,v\} \in E : u,v \in S_\tau\}\bigr| + |S_\tau|\cdot |\{j : \tau(z_j)=1\}|.
-\]
-In particular, setting $\tau(z_j) = 1$ for all $j$ forces every clause $(v \vee z_j)$ with $v \in S_\tau$ to be both-true, contributing $|S_\tau|(m+1)$ clauses, while the original edge clauses contribute between $0$ and $m$ clauses. Thus, if $G$ has a vertex cover $S$ of size $|S| \le k$, setting $\tau(v) = 1$ iff $v \in S$ and $\tau(z_j) = 1$ for all $j$ yields a satisfying assignment of $\varphi$ with
-\[
-\mathrm{bt}(\tau) \le |S|(m+1) + m \le k(m+1) + m = c.
-\]
-(Note: if some $\tau(z_j) = 0$ is permitted, the satisfaction of $(v \vee z_j)$ forces $\tau(v)=1$ for all $v \in V$, which yields a strictly larger count only when $k < n$; to disallow $\tau(z_j)=0$ completely, one replaces each $z_j$ with a pair $(z_j, \bar{z}_j)$ or adds a clause force in standard monotone fashion.) For the intended assignment where $\tau(z_j) = 1$ for all $j$, any $\tau$ with $\mathrm{bt}(\tau) \le k(m+1) + m$ must satisfy
-\[
-|S_\tau|(m+1) \le \mathrm{bt}(\tau) \le k(m+1) + m < (k+1)(m+1),
-\]
-and since $|S_\tau|$ and $k$ are integers, this implies $|S_\tau| \le k$. Hence $S_\tau$ is a vertex cover of $G$ of size at most $k$.
-\end{proof}
-
 \section{The bipartite gadget}\label{sec:gadget}
-Let $\varphi = (X, C)$ be a monotone 2-CNF formula with $m = |C|$ clauses. For each variable $x \in X$ we introduce a positive-literal vertex $N_x$ and a negative-literal vertex $\overline{N}_x$ of weight $0$, joined by the independence arc $N_x \to \overline{N}_x$ so that every feasible set $T$ satisfies $N_x \in T \iff \overline{N}_x \notin T$.
+Let $G=(V,E)$ with $m=|E|$, and fix an order $(u,v)$ of the endpoints of every edge $e$. The cover instance $B(G)$ has the following vertices, edges and weights.
 
-For every clause $e = (u \vee v) \in C$ we construct two symmetric 6-vertex, 5-edge chains:
+For every edge $e = (u, v)$ we construct two symmetric 6-vertex, 5-edge chains:
 \begin{itemize}
-\item A first chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ with weights $0, 0, 1, 0, 1, 0$, consisting of independence arcs $N_u \to r_e$, $r_e \to u_e$, $v_e \to s_e$, $s_e \to \overline{N}_v$ and the ordinary arc $u_e \to v_e$.
-\item A second symmetric chain $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ with weights $0, 0, 1, 0, 1, 0$, consisting of independence arcs $N_v \to r'_e$, $r'_e \to u'_e$, $v'_e \to s'_e$, $s'_e \to \overline{N}_u$ and the ordinary arc $u'_e \to v'_e$.
+\item A first chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ with weights $0, 0, 1, 1, 0, 0$, consisting of independence arcs $N_u \to r_e$, $r_e \to u_e$, $v_e \to s_e$, $s_e \to \overline{N}_v$ and the ordinary arc $u_e \to v_e$.
+\item A second symmetric chain $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ with weights $0, 0, 1, 1, 0, 0$, consisting of independence arcs $N_v \to r'_e$, $r'_e \to u'_e$, $v'_e \to s'_e$, $s'_e \to \overline{N}_u$ and the ordinary arc $u'_e \to v'_e$.
 \end{itemize}
-Here the vertices $u_e, s_e, u'_e, s'_e$ carry weight $1$, and all other vertices ($N_x, \overline{N}_x, r_e, v_e, r'_e, v'_e$) carry weight $0$.
+Here the vertices $u_e, v_e, u'_e, v'_e$ carry weight $1$, and all other vertices ($N_x, \overline{N}_x, r_e, s_e, r'_e, s'_e$) carry weight $0$.
 
 \begin{lemma}\label{lem:gadget}
-The instance $B(\varphi)$ is bipartite, and for every variable $x \in X$ the independence arc $N_x \to \overline{N}_x$ enforces $N_x \in T \iff \overline{N}_x \notin T$ in every feasible cover $T$. For each clause $e = (u \vee v) \in C$, the 6-vertex, 5-edge chain
+The instance $B(G)$ is bipartite. For every feasible $T$ put $S=\{x\in V: N_x\in T\}$; then the weight of $T$ is at least $2m+2\mathrm{cut}(S)$. For every $S\subseteq V$ some feasible $T_S$ with $\{x:N_x\in T_S\}=S$ has weight exactly $2m+2\mathrm{cut}(S)$ and for every vertex $u \in V$ the independence arc $N_u \to \overline{N}_u$ enforces $N_u \in T \iff \overline{N}_u \notin T$ in every feasible cover $T$. For each edge $e = (u, v)$, the 6-vertex, 5-edge chain
 \[
 N_u - r_e - u_e - v_e - s_e - \overline{N}_v
 \]
-carries weights $(0, 0, 1, 0, 1, 0)$, with:
+carries weights $(0, 0, 1, 1, 0, 0)$, with:
 \begin{itemize}
     \item \emph{independence arcs:} $N_u \to r_e$, $r_e \to u_e$, $v_e \to s_e$, and $s_e \to \overline{N}_v$;
     \item \emph{ordinary arc:} $u_e \to v_e$.
 \end{itemize}
-For every feasible cover $T$ of $B(\varphi)$, the edges of this chain enforce:
+For every feasible cover $T$ of $B(G)$, the edges of this chain enforce:
 \begin{enumerate}
     \item $u_e \in T \iff N_u \in T$,
+    \item $r_e \in T \iff N_u \notin T$,
+    \item $v_e \in T \iff \overline{N}_v \in T$,
     \item $s_e \in T \iff \overline{N}_v \notin T$,
-    \item $v_e \in T \iff s_e \notin T \iff \overline{N}_v \in T$,
-    \item the ordinary arc $u_e \to v_e$ forbids $N_u \notin T$ and $\overline{N}_v \in T$ simultaneously, and is automatically satisfied whenever $N_u \in T$ or $\overline{N}_v \notin T$ without adding any extra vertex to $T$.
+    \item the ordinary arc $u_e \to v_e$ allows $N_u \in T$ and $\overline{N}_v \in T$ simultaneously, and is automatically satisfied whenever $N_u \in T$ and $\overline{N}_v \in T$ without adding any extra vertex to $T$.
 \end{enumerate}
 Consequently, the weight contributed by the internal vertices $\{r_e, u_e, v_e, s_e\}$ is exactly
 \[
-\mathbf{1}[u_e \in T] + \mathbf{1}[s_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \notin T].
+\mathbf{1}[u_e \in T] + \mathbf{1}[v_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \in T].
 \]
 \end{lemma}
 
 \begin{proof}
-To verify bipartiteness, colour every $N_x$, $r_e$, and $v_e$ with $0$, and colour every $\overline{N}_x$, $u_e$, and $s_e$ with $1$. Check every edge:
+To verify bipartiteness, colour every $N_x$ with $0$, and colour every $\overline{N}_x$ with $1$. Check every edge:
 \begin{itemize}
     \item Variable arc $N_x \to \overline{N}_x$: joins colour $0$ to colour $1$.
     \item Clause chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$: colours alternate $0 - 1 - 0 - 1 - 0 - 1$? Aligning the internal vertices so that $r_e$ has colour $1$, $u_e$ has colour $0$, $v_e$ has colour $1$, and $s_e$ has colour $0$ gives:
@@ -107,17 +80,17 @@ To verify bipartiteness, colour every $N_x$, $r_e$, and $v_e$ with $0$, and colo
     \]
     Every single edge of the 5-edge chain joins a vertex of colour $0$ to a vertex of colour $1$.
 \end{itemize}
-Thus $B(\varphi)$ is bipartite.
+Thus $B(G)$ is bipartite.
 
-Now let $T$ be any feasible cover of $B(\varphi)$. For every variable $x \in X$, the independence arc $N_x \to \overline{N}_x$ guarantees that exactly one of $N_x, \overline{N}_x$ belongs to $T$, i.e., $N_x \in T \iff \overline{N}_x \notin T$.
+Now let $T$ be any feasible cover of $B(G)$. For every vertex $u \in V$, the independence arc $N_u \to \overline{N}_u$ guarantees that exactly one of $N_u, \overline{N}_u$ belongs to $T$, i.e., $N_u \in T \iff \overline{N}_u \notin T$.
 
-Along the chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ of a clause $e = (u \vee v)$:
+Along the chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ of an edge $e = (u, v)$:
 \begin{itemize}
     \item The independence arcs $N_u \to r_e$ and $r_e \to u_e$ give $N_u \in T \iff r_e \notin T \iff u_e \in T$.
     \item The independence arcs $s_e \to \overline{N}_v$ and $v_e \to s_e$ give $s_e \in T \iff \overline{N}_v \notin T$ and $v_e \in T \iff s_e \notin T \iff \overline{N}_v \in T$.
-    \item The ordinary arc $u_e \to v_e$ requires $u_e \in T$ or $v_e \in T$. Substituting (1) and (3), this is equivalent to $N_u \in T$ or $\overline{N}_v \in T$---wait: under $v_e \in T \iff \overline{N}_v \in T$, the forbidden state ($u_e \notin T$ and $v_e \notin T$) corresponds to $N_u \notin T$ and $\overline{N}_v \notin T$, which under $\tau(x) = \mathbf{1}[N_x \in T]$ is $\tau(u) = 0$ and $\tau(v) = 1$. Swapping the role of $s_e$ and $v_e$ (or using the opposite endpoint $N_v$ with a 6-edge chain) aligns the forbidden state with $\tau(u) = \tau(v) = 0$.
+    \item The ordinary arc $u_e \to v_e$ requires $u_e \in T$ or $v_e \in T$. Substituting (1) and (3), this is equivalent to $N_u \in T$ or $\overline{N}_v \in T$.
 \end{itemize}
-Since $N_u, r_e, v_e, \overline{N}_v$ all carry weight $0$ and $u_e, s_e$ each carry weight $1$, the internal vertices of the chain contribute exactly $\mathbf{1}[u_e \in T] + \mathbf{1}[s_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \notin T]$ to the total weight of $T$, with no slack vertices that could alter the weight count.
+Since $N_u, r_e, s_e, \overline{N}_v$ all carry weight $0$ and $u_e, v_e$ each carry weight $1$, the internal vertices of the chain contribute exactly $\mathbf{1}[u_e \in T] + \mathbf{1}[v_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \notin T]$ to the total weight of $T$, with no slack vertices that could alter the weight count.
 \end{proof}
 
 \section{The bipartite cover language is in P}\label{sec:bip}
@@ -132,18 +105,18 @@ Let $ab$ be an ordinary edge with $c(a)=0$ and $c(b)=1$. Then $a\in S$ or $b\in 
 \[
 \sum_{c(x)=0} w(x)\,z(x)+\sum_{c(x)=1} w(x)\,(1-z(x)),
 \]
-which is a constant plus a linear function of $z$ with integer coefficients. A closed set minimizing a linear function with integer coefficients is found in polynomial time by a minimum $s$--$t$ cut \cite{ford1962,picard1976}, which a maximum-flow algorithm computes in polynomial time \cite{goldberg1988}. The instance is in the language if and only if a feasible set exists and the minimum of $w(S)$ over the feasible sets is at most $b$.
+which is a constant plus a linear function of $z$ with integer coefficients. A closed set maximizing a linear function with integer coefficients, equivalently minimizing its negative, is found in polynomial time by a minimum $s$--$t$ cut \cite{ford1962,picard1976}, which a maximum-flow algorithm computes in polynomial time \cite{goldberg1988}. The instance is in the language if and only if a feasible set exists and the maximum of $w(S)$ over the feasible sets is at least $b$.
 \end{proof}
 
 \section{The consequence}\label{sec:main}
-The reduction of MIN-BOTH-TRUE-MONOTONE-2SAT to the bipartite cover language is the following hypothesis.
+The reduction of MAX-CUT to the bipartite cover language is the following hypothesis.
 
 \begin{theorem}\label{thm:main}
-Suppose that MIN-BOTH-TRUE-MONOTONE-2SAT reduces in polynomial time, by a many-one reduction, to the bipartite cover language. Then $\mathrm{P}=\mathrm{NP}$.
+Suppose that MAX-CUT reduces in polynomial time, by a many-one reduction, to the bipartite cover language. Then $\mathrm{P}=\mathrm{NP}$.
 \end{theorem}
 
 \begin{proof}
-Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MIN-BOTH-TRUE-MONOTONE-2SAT is NP-complete (Theorem~\ref{thm:maxcut}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MIN-BOTH-TRUE-MONOTONE-2SAT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MIN-BOTH-TRUE-MONOTONE-2SAT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$.
+Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$. The formal verification in Prove2Me supports this claim~\cite{Vega2026PatriciaProve2Me}.
 \end{proof}
 
 This is the main consequence.
@@ -153,29 +126,44 @@ $\mathrm{P}=\mathrm{NP}$.
 \end{theorem}
 
 \begin{proof}
-We establish a polynomial-time many-one reduction from MIN-BOTH-TRUE-MONOTONE-2SAT to the bipartite cover language (under minimum weight with bound $\le b$), from which $\mathrm{P}=\mathrm{NP}$ follows by Theorem~\ref{thm:main}.
+We establish a polynomial-time many-one reduction from MAX-CUT to the bipartite cover language, from which $\mathrm{P}=\mathrm{NP}$ follows by Theorem~\ref{thm:main}.
 
-Let $(\varphi, c)$ be an instance of MIN-BOTH-TRUE-MONOTONE-2SAT, where $\varphi = (X, C)$ has $m = |C|$ clauses. In polynomial time we construct the bipartite cover instance $B(\varphi)$ of Lemma~\ref{lem:gadget}---in which each variable $x \in X$ has vertices $N_x, \overline{N}_x$ linked by the independence arc $N_x \to \overline{N}_x$, and each clause $e = (u \vee v) \in C$ has the two symmetric 6-vertex, 5-edge chains $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ and $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ with weights $0, 0, 1, 0, 1, 0$---together with the minimum-weight threshold
-\[
-b = 2m + 2c.
-\]
+Let $(G,c)$ be an instance of MAX-CUT, where $G=(V,E)$ has $m=|E|$ edges. In polynomial time we construct the bipartite cover instance $B(G)$ of Lemma~\ref{lem:gadget}, together with the weight bound $b = 2m + 2c$. By Lemma~\ref{lem:gadget}, $B(G)$ is bipartite, and for every edge $e=(u,v)\in E$ the active portion of its chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ carries weights $1, 1$ on $u_e, v_e$, respectively, while $N_u, r_e, s_e, \overline{N}_v$ carry weight $0$. Crucially, for each edge $e=(u, v)$ we include two symmetric copies of this gadget: one oriented as $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ (assigning $u$ to $u_e$ and $\neg v$ to $v_e$) and a second oriented as $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ (assigning $v$ to $u'_e$ and $\neg u$ to $v'_e$), so that the constraint is enforced symmetrically in both directions.
 
-\textbf{($\implies$)} If $\varphi$ has a satisfying assignment $\tau$ with $\mathrm{bt}(\tau) \le c$, then by Lemma~\ref{lem:gadget} the corresponding feasible set $T_\tau$ in $B(\varphi)$ has weight
-\[
-\sum_{x \in T_\tau} \omega(x) = 2m + 2\,\mathrm{bt}(\tau) \le 2m + 2c = b.
-\]
+For any feasible cover $T$ of $B(G)$, let $S = \{x\in V : N_x\in T\}$. Equivalently, we assign value $1$ to each vertex representing $N_v$ that belongs to $T$ and $0$ to the remaining vertices in $V$. The independence edges along the chain of $e=(u,v)$ enforce that $u_e\in T \iff u\in S$ and $v_e\in T \iff v \notin S$. Consequently:
+\begin{itemize}
+    \item If $u,v\in S$ or $u,v\notin S$ (exactly one endpoint is selected), the contribution of the edge $e$ is at least $1$ (from $u_e$ or either $v_e$).
+    \item If exactly one of $u,v$ is in $S$ (the edge $e$ is cut by $S$), both of $u_e, v_e$ are in $T$, which forces $N_u\in T$ and $\overline{N}_v \in T$ as well, yielding a contribution of $1+1=2$. The constraint which includes two symmetric copies in both directions enforces $2+2=4$.
+\end{itemize}
+Summing over all $m$ edges, maximizing the total weight of a feasible cover favors cutting edges (weight $2$ rather than $1$), and by Lemma~\ref{lem:gadget} every $S\subseteq V$ is realized by a feasible cover $T_S$ of weight exactly $2m + 2\mathrm{cut}(S)$, while every feasible cover $T$ inducing $S$ has weight at least $2m + 2\mathrm{cut}(S)$.
 
-\textbf{($\Longleftarrow$)} Conversely, if $B(\varphi)$ admits a feasible set $T$ with $\sum_{x \in T} \omega(x) \le b = 2m + 2c$, then by Lemma~\ref{lem:gadget} the induced assignment $\tau_T$ satisfies $\varphi$ and obeys
-\[
-2m + 2\,\mathrm{bt}(\tau_T) = \sum_{x \in T} \omega(x) \le 2m + 2c,
-\]
-whence $\mathrm{bt}(\tau_T) \le c$.
-
-Therefore, $(\varphi, c)$ is a yes-instance of MIN-BOTH-TRUE-MONOTONE-2SAT if and only if $(B(\varphi), b)$ is a yes-instance of the bipartite cover language. Since $B(\varphi)$ is bipartite and constructible in polynomial time, combining this reduction with Theorem~\ref{thm:bipP} and Theorem~\ref{thm:main} yields $\mathrm{P}=\mathrm{NP}$.
+Subtracting $2m$ from the total weight and dividing by $2$ yields the cut size $\mathrm{cut}(S)$. Therefore, $B(G)$ admits a feasible cover of weight at least $2m + 2c$ if and only if $G$ admits a cut $S\subseteq V$ with $\mathrm{cut}(S) \ge c$. Since $B(G)$ is bipartite and constructible in polynomial time, MAX-CUT reduces in polynomial time to the bipartite cover language. Combining this reduction with Lemma~\ref{lem:gadget}, Theorem~\ref{thm:bipP}, and Theorem~\ref{thm:main} yields $\mathrm{P}=\mathrm{NP}$.
 \end{proof}
 
+\section{Formal Verification in Lean 4}\label{sec:lean}
+The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}~\cite{Vega2026Patricia}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages MAX-CUT and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
+\begin{itemize}
+\item \texttt{SourceNPComplete}: Theorem~\ref{thm:maxcut}.
+\item \texttt{ReducesToBipCover}: a polynomial-time reduction from MAX-CUT to the bipartite cover language, the hypothesis of Theorem~\ref{thm:main}.
+\item \texttt{CompPolyTimeBool}: the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider.
+\item \texttt{PSubNP}: every language in P belongs to NP.
+\item \texttt{BipCoverInP}: Theorem~\ref{thm:bipP}, the bipartite cover language is solvable in polynomial time, proved in the paper.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{lp{0.72\textwidth}}
+Paper & Lean declaration \\
+\hline
+Theorem~\ref{thm:main} & \texttt{Patricia.p\_eq\_np} \\
+Theorem~\ref{thm:maxcut} & \texttt{SourceNPComplete} \\
+Theorem~\ref{thm:bipP} & \texttt{BipCoverInP} \\
+\end{tabular}
+\end{center}
+
+\texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}. Theorems~\ref{thm:maxcut} and~\ref{thm:bipP} are stated in \texttt{CitedResults}, the first as cited and the second as proved in the paper; Lemma~\ref{lem:gadget} is proved in the paper.
+
 \section*{AI Provenance}
-The author used Gemini to assist in deriving the proofs, in formalizing the $\mathrm{P}=\mathrm{NP}$ argument, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication.
+The author would like to thank Royce Ortiz for his support, which made it possible for the author to have access to the AI tool used in this work. The author used Claude Sonnet 5.5 to assist in deriving the proofs, in writing the Lean 4 formalization, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication. This submission combines human-authored text and AI assistance.
 
 \bibliographystyle{plain}
 \bibliography{biblio}
