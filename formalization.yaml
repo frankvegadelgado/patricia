@@ -53,6 +53,10 @@ modules:
     path: Patricia/Cost.lean
     status: formalized
     notes: "Weights of edge dominating sets: F0_isEDS, border_weight, optimum_borderless, lower_spec, upper_spec and pay_eq."
+  - name: Patricia.Main
+    path: Patricia/Main.lean
+    status: formalized
+    notes: "main_theorem."
   - name: Patricia.Cubic
     path: Patricia/Cubic.lean
     status: formalized

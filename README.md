@@ -12,6 +12,7 @@ Lean 4 formalization and manuscript (`doc/paper.tex`). Every edge `e = (u,v)` of
 | `Patricia/Semantics.lean` | The edges, the degree, the triangle graph, its weights, edge dominating sets. |
 | `Patricia/Reduction.lean` | `isEDS_iff`, `free_spec` and `reduction_spec`. |
 | `Patricia/Cost.lean` | The weights of edge dominating sets: `F0_isEDS`, `border_weight`, `optimum_borderless`, `lower_spec`, `upper_spec`, `pay_eq`. |
+| `Patricia/Main.lean` | The main theorem `main_theorem`: the optimum `(n - ρ)/3` and the ratios `(4 - 1/c)/3`, `6/5`, `52/45` and `7/6`. |
 | `Patricia/Cubic.lean` | Cubic graphs: the minimum weight is `(n - ρ)/3` (`cubic_optimum_global`), and the ratios `approx_of_ratio`, `approx_maximal`, `approx_seven_sixths`. |
 | `Challenge.lean`, `Solution.lean`, `comparator.json` | Standalone challenge and its solution for the public theorem, compared by `lake comparator`. |
 | `scripts/` | Lean and comparator checks and the declaration-graph extraction. |
@@ -23,6 +24,7 @@ Lean 4 formalization and manuscript (`doc/paper.tex`). Every edge `e = (u,v)` of
 |---|---|---|
 | Theorem `thm:char` | `reduction_spec` | Yes (`Patricia.Public.reduction_spec`) |
 | Theorems `thm:basic`, `thm:lower`, `thm:upper`, `thm:pay` | `F0_isEDS`, `border_weight`, `optimum_borderless`, `lower_spec`, `upper_spec`, `pay_eq` | No (proved in `Patricia/Cost.lean`) |
+| Main theorem, items (1)-(4) | `main_theorem` | No (proved in `Patricia/Main.lean`) |
 | Sections on cubic graphs and ratios | `cost_eq`, `cost_packing`, `exists_packing_le`, `cubic_optimum_global`, `pack_ge_iff`, `eds_of_packing`, `approx_of_ratio`, `maximal_card`, `approx_maximal`, `approx_seven_sixths`, `approx_fifty_two_forty_fifths` | No (proved in `Patricia/Cubic.lean`) |
 
 The theorems of `Reduction` and `Cost` have no hypotheses; the theorems of `Cubic` assume the structure `Cubic R`.

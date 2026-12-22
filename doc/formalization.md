@@ -4,6 +4,10 @@
 
 Theorem `thm:char`: **a set `F` of edges of the triangle graph is an edge dominating set if and only if (a) every edge `e = (u,v)` has `u` or `v` among the endpoints of `F`, (b) `u` or `w_e` is among them, and (c) `w_e` or `v` is among them; for an edge dominating set, no edge has both endpoints outside the endpoints of `F`, the edge `w_e - v` is in `F` when `u` is not an endpoint, and the edge `u - w_e` is in `F` when `v` is not an endpoint.** A graph is given by a relation `R`, where `R u v` means the edge is written with `u` first; `Edge R` is the type of its edges and `deg` counts the edges at a vertex. `HEdge` lists the edges (`border`, `lft`, `rgt`) with the weights `M`, `1/deg v`, `1/deg u`.
 
+## Main theorem (`Patricia/Main.lean`)
+
+`main_theorem` combines items (1)-(4) of the main theorem of the paper for `Cubic R`.
+
 ## Cubic graphs (`Patricia/Cubic.lean`)
 
 For `Cubic R`, `cubic_optimum_global` gives the minimum weight `(n - ρ)/3` with `ρ = pack R` the largest 2-packing; `approx_of_ratio` gives the ratio `(4 - 1/c)/3` from a 2-packing with `ρ ≤ c |J|`; `approx_maximal` gives `6/5` from a maximal 2-packing; `approx_seven_sixths` gives `7/6` from a 2-packing with `ρ ≤ 2 |J|`; `approx_fifty_two_forty_fifths` gives `52/45` from a 2-packing with `ρ ≤ (15/8) |J|`.
