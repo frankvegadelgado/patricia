@@ -1,4 +1,6 @@
 module
 
 public import Patricia.Semantics
-public import Patricia.CitedResults
+public import Patricia.Reduction
+public import Patricia.Cost
+public import Patricia.Cubic

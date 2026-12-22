@@ -12,157 +12,303 @@
 \author{Frank Vega}
 \address{Information Physics Institute, 840 W 67th St, Hialeah, FL 33012, USA}
 \email{vega.frank@gmail.com}
-\title{P versus NP}
+\title{Approximating Edge Dominating Sets of Triangle Graphs of Cubic Graphs via 2-Packings}
 \date{December 22, 2026}
-\subjclass[2020]{68Q15, 68Q17, 68Q25}
-\keywords{MAX-CUT; vertex cover; independence edges; bipartite graphs; NP-completeness; P versus NP; Lean 4}
+\subjclass[2020]{68Q25, 68W25, 05C69, 68V15}
+\keywords{edge dominating set; approximation ratio; cubic graphs; 2-packing; Lean 4}
 
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-MAX-CUT asks whether some set of vertices of a graph has at least $c$ edges leaving it. Unconstrained maximum-weight vertex cover with independence edges, in which every vertex of a graph carries a weight, some edges require at least one selected endpoint and the independence edges require exactly one, has for every graph a bipartite gadget of weight $2m+2\mathrm{cut}(S)$. If MAX-CUT reduces in polynomial time to the bipartite cover problem, then $\mathrm{P}=\mathrm{NP}$, because the bipartite cover problem is solvable in polynomial time. This implication is verified in Lean~4, with the NP-completeness of MAX-CUT, the reduction and the facts about polynomial-time Turing machines stated as explicit hypotheses. Putting all together yields the proof of $\mathrm{P}=\mathrm{NP}$.
+For a graph in which every edge is written with a first endpoint, the paper builds the triangle graph: every edge $uv$ becomes a triangle on $u$, $v$ and a new vertex $w_e$, with weights $1/\deg$ on the two new sides and a large weight $M$ on the original edge. The paper characterizes the edge dominating sets of the triangle graph by three conditions on their endpoints and gives matching lower and upper bounds for the weight of an edge dominating set in terms of the independent sets of the graph. For cubic graphs the minimum weight of an edge dominating set of the triangle graph equals $(n-\rho)/3$, where $n$ is the number of vertices and $\rho$ is the largest size of a $2$-packing. Consequently a $2$-packing $J$ with $\rho\le c|J|$ yields an edge dominating set of weight at most $(4-1/c)/3$ times the minimum. A maximal $2$-packing, computed in linear time, gives the ratio $6/5$, a polynomial-time $2$-approximation of the maximum $2$-packing gives the ratio $7/6$, and a polynomial-time $15/8$-approximation gives the ratio $52/45$. The results on weights are verified in Lean~4.
 \end{abstract}
 
+\section{Introduction}\label{sec:intro}
+An \emph{edge dominating set} of a graph is a set of edges such that every edge of the graph shares an endpoint with an edge of the set. The minimum edge dominating set problem asks for such a set of minimum size, or of minimum total weight when the edges carry weights. The problem is NP-hard even for planar or bipartite graphs of maximum degree~$3$~\cite{YannakakisGavril1980}, and it is NP-hard to approximate within any constant factor smaller than $7/6$~\cite{ChlebikChlebikova2006}.
+
+This paper studies the edge dominating sets of one explicit family of weighted graphs. Given a graph $G$ in which every edge is written once with a first endpoint, the \emph{triangle graph} $H_M(G)$ replaces every edge $uv$ of $G$ by a triangle on $u$, $v$ and a new vertex $w_e$. The side $u-v$ has the weight $M$, which is larger than the total weight of all the other sides, and the two sides at $w_e$ have the weights $1/\deg(v)$ and $1/\deg(u)$.
+
+The contributions are the following.
+\begin{enumerate}
+\item A characterization of the edge dominating sets of $H_M(G)$ by three conditions on their endpoints (Theorem~\ref{thm:char}).
+\item Matching lower and upper bounds for the weight of an edge dominating set, in terms of the independent sets of $G$ (Theorems~\ref{thm:lower} and~\ref{thm:upper}).
+\item For a cubic graph $G$ with $n$ vertices, the exact value $(n-\rho)/3$ of the minimum weight, where $\rho$ is the largest size of a $2$-packing of $G$ (Theorem~\ref{thm:optimum}). The decision problem is therefore as hard as the maximum $2$-packing problem in cubic graphs (Corollary~\ref{cor:hard}).
+\item Approximation ratios for the instances $H_M(G)$ with $G$ cubic: the ratio $(4-1/c)/3$ from any $2$-packing that is within a factor $c$ of the maximum, the ratio $6/5$ in linear time from a maximal $2$-packing, and the ratios $7/6$ and $52/45$ in polynomial time (Theorem~\ref{thm:main}).
+\item A Lean~4 formalization of the characterization, of the bounds and of the results for cubic graphs (Section~\ref{sec:lean}).
+\end{enumerate}
+The ratios of item~4 are for the instances $H_M(G)$ with $G$ cubic, and not for the edge dominating set problem on arbitrary weighted graphs.
+
+\section{State of the art}\label{sec:art}
+\paragraph{Edge dominating sets.} Yannakakis and Gavril proved that deciding whether a graph has an edge dominating set of a given size is NP-complete, even for planar graphs and for bipartite graphs of maximum degree~$3$~\cite{YannakakisGavril1980}. Horton and Kilakos extended the NP-completeness to further graph classes~\cite{HortonKilakos1993}. For the unweighted problem, the minimum edge dominating set problem and the minimum maximal matching problem are equivalent~\cite{ChlebikChlebikova2006}. For the weighted problem, Fujito and Nagamochi gave a polynomial-time $2$-approximation algorithm~\cite{FujitoNagamochi2002}. Chlebík and Chlebíková proved that it is NP-hard to approximate the minimum edge dominating set and the minimum maximal matching within any constant factor smaller than $7/6$, and that the result extends with negligible loss to bounded degree graphs and to everywhere dense graphs~\cite{ChlebikChlebikova2006}.
+
+\paragraph{$2$-packings.} A \emph{$2$-packing} of a graph is a set of vertices such that any two of them are at distance at least three; it is also called a distance-$3$ independent set. Computing a maximum $2$-packing is NP-hard for cubic graphs~\cite{KongZhao2000,XiLin2024}, and the problem is APX-hard on cubic graphs~\cite{EtoItoLiuMiyano2022}. Eto, Ito, Liu and Miyano gave a polynomial-time $2$-approximation algorithm for the maximum distance-$3$ independent set problem on cubic graphs~\cite{EtoItoLiuMiyano2022}, and improved the approximation ratio to $1.875=15/8$~\cite{EtoItoLiuMiyano2017}. Favaron proved that a connected cubic graph with $n$ vertices other than the Petersen graph has a $2$-packing of size at least $n/8$~\cite{Favaron1996}.
+
+\paragraph{Formal verification.} The formalization uses Lean~4~\cite{deMoura2021} and its mathematical library Mathlib~\cite{Mathlib2020}.
+
+The present paper connects these lines: the minimum weight of an edge dominating set of $H_M(G)$ for a cubic graph $G$ is determined by the maximum $2$-packing of $G$ (Theorem~\ref{thm:optimum}), so approximation algorithms for $2$-packings in cubic graphs give edge dominating sets of $H_M(G)$ with ratios below $2$.
+
 \section{Definitions}\label{sec:defs}
-A \emph{graph} $G=(V,E)$ is a finite set of vertices with a list $E$ of edges $\{u,v\}$, $u\neq v$; a vertex is a bit string. For $S\subseteq V$ let $\mathrm{cut}(S)$ be the number of edges with exactly one endpoint in $S$. \emph{MAX-CUT} is the language of the pairs $(G,c)$ such that $\mathrm{cut}(S)\ge c$ for some $S\subseteq V$.
+Let $G=(V,E)$ be a finite graph in which every edge $e$ is written once as $(u,v)$ with $u$ first; write $R(u,v)$ for the written edges. The \emph{degree} $\deg(x)$ is the number of edges $e$ with $x$ as an endpoint. Two vertices $u,v$ are \emph{adjacent} if $(u,v)$ or $(v,u)$ is written.
 
-A \emph{cover instance} consists of a weight $\omega(x)\in\mathbb{N}$ for each vertex $x$, a set $E_0$ of \emph{ordinary edges}, a set $E_1$ of \emph{independence edges} and a bound $b$. Every edge of $E_0$ and $E_1$ is an ordered pair $(s,t)$, an \emph{arc} from its tail $s$ to its head $t$; whether a set is feasible does not depend on the direction of the arcs. A set $T$ of vertices is \emph{feasible} if every ordinary edge has an endpoint in $T$ and every independence edge has exactly one endpoint in $T$. The instance is \emph{bipartite} if the vertices can be coloured with two colours so that every edge of $E_0\cup E_1$ joins vertices of different colours. \emph{Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs}, the \emph{bipartite cover language}, is the language of the bipartite cover instances for which some feasible $T$ has $\sum_{x\in T}\omega(x)\ge b$.
+The \emph{triangle graph} $H_M(G)$ has the vertices $x$ for $x\in V$ and one new vertex $w_e$ for each edge $e$ of $G$. For every edge $e=(u,v)$ it has the following edges.
+\begin{itemize}
+\item The edge $u - v$ of weight $M$ (a \emph{border}).
+\item The edge $u - w_e$ of weight $1/\deg(v)$ (a \emph{left edge}).
+\item The edge $w_e - v$ of weight $1/\deg(u)$ (a \emph{right edge}).
+\end{itemize}
+Every edge $e=(u,v)$ gives the triangle on $u$, $w_e$ and $v$. A set $F$ of edges of $H_M(G)$ is an \emph{edge dominating set} if every edge of $H_M(G)$ shares an endpoint with an edge of $F$. Let $V(F)$ be the set of endpoints of the edges of $F$ and let $w(F)$ be the sum of the weights of the edges of $F$.
 
-A vertex is encoded by the pairs $1b$ for its bits $b$ followed by a terminating $0$. Numbers are written in unary followed by $0$, and lists by the encodings of their entries in order.
-
-\begin{theorem}[Garey, Johnson and Stockmeyer~\cite{garey1976}]\label{thm:maxcut}
-MAX-CUT is NP-complete. Its weighted version is one of the problems of Karp~\cite{karp1972}.
+\section{The edge dominating sets}\label{sec:main}
+\begin{theorem}[Characterization]\label{thm:char}
+Let $F$ be a set of edges of $H_M(G)$.
+\begin{enumerate}
+\item $F$ is an edge dominating set if and only if the following three conditions hold.
+\begin{enumerate}
+\item For every edge $e=(u,v)$, $u\in V(F)$ or $v\in V(F)$.
+\item For every edge $e=(u,v)$, $u\in V(F)$ or $w_e\in V(F)$.
+\item For every edge $e=(u,v)$, $w_e\in V(F)$ or $v\in V(F)$.
+\end{enumerate}
+\item If $F$ is an edge dominating set, then for every edge $e=(u,v)$ of $G$:
+\begin{enumerate}
+\item $u\in V(F)$ or $v\in V(F)$;
+\item if $u\notin V(F)$, the right edge $w_e - v$ is in $F$;
+\item if $v\notin V(F)$, the left edge $u - w_e$ is in $F$.
+\end{enumerate}
+\end{enumerate}
 \end{theorem}
 
-\section{The bipartite gadget}\label{sec:gadget}
-Let $G=(V,E)$ with $m=|E|$, and fix an order $(u,v)$ of the endpoints of every edge $e$. The cover instance $B(G)$ has the following vertices, edges and weights.
+\begin{proof}
+(1) An edge of $H_M(G)$ shares an endpoint with an edge of $F$ if and only if one of its endpoints is in $V(F)$. The border $u - v$ of $e=(u,v)$ gives (a), the left edge $u - w_e$ gives (b) and the right edge $w_e - v$ gives (c).
 
-For every edge $e = (u, v)$ we construct two symmetric 6-vertex, 5-edge chains:
-\begin{itemize}
-\item A first chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ with weights $0, 0, 1, 1, 0, 0$, consisting of independence arcs $N_u \to r_e$, $r_e \to u_e$, $v_e \to s_e$, $s_e \to \overline{N}_v$ and the ordinary arc $u_e \to v_e$.
-\item A second symmetric chain $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ with weights $0, 0, 1, 1, 0, 0$, consisting of independence arcs $N_v \to r'_e$, $r'_e \to u'_e$, $v'_e \to s'_e$, $s'_e \to \overline{N}_u$ and the ordinary arc $u'_e \to v'_e$.
-\end{itemize}
-Here the vertices $u_e, v_e, u'_e, v'_e$ carry weight $1$, and all other vertices ($N_x, \overline{N}_x, r_e, s_e, r'_e, s'_e$) carry weight $0$.
+(2) Let $F$ be an edge dominating set. (a) is condition (a) of (1). (b) Let $u\notin V(F)$. Condition (b) of (1) gives $w_e\in V(F)$, so some edge of $F$ has the endpoint $w_e$. The edges of $H_M(G)$ with the endpoint $w_e$ are the left edge $u - w_e$ and the right edge $w_e - v$ of $e$. The left edge has the endpoint $u\notin V(F)$, so it is not in $F$, and therefore the right edge is in $F$. (c) is symmetric: for $v\notin V(F)$, condition (c) of (1) gives $w_e\in V(F)$, the right edge $w_e - v$ is not in $F$, so the left edge is.
+\end{proof}
 
-\begin{lemma}\label{lem:gadget}
-The instance $B(G)$ is bipartite. For every feasible $T$ put $S=\{x\in V: N_x\in T\}$; then the weight of $T$ is at least $2m+2\mathrm{cut}(S)$. For every $S\subseteq V$ some feasible $T_S$ with $\{x:N_x\in T_S\}=S$ has weight exactly $2m+2\mathrm{cut}(S)$ and for every vertex $u \in V$ the independence arc $N_u \to \overline{N}_u$ enforces $N_u \in T \iff \overline{N}_u \notin T$ in every feasible cover $T$. For each edge $e = (u, v)$, the 6-vertex, 5-edge chain
+Let $I(F)$ be the set of vertices of $G$ that are not in $V(F)$. By Theorem~\ref{thm:char}(2)(a), no edge of $G$ has both endpoints in $I(F)$.
+
+\section{The weight of an edge dominating set}\label{sec:cost}
+Let $c(u)=1/\max\{\deg(y): y \text{ adjacent to } u\}$ for a vertex $u$ with a neighbor. For a set $I$ of vertices of $G$ let
 \[
-N_u - r_e - u_e - v_e - s_e - \overline{N}_v
+\operatorname{pay}(I)=\sum_{e=(u,v),\,u\in I}\frac1{\deg(u)}+\sum_{e=(u,v),\,v\in I}\frac1{\deg(v)},
 \]
-carries weights $(0, 0, 1, 1, 0, 0)$, with:
-\begin{itemize}
-    \item \emph{independence arcs:} $N_u \to r_e$, $r_e \to u_e$, $v_e \to s_e$, and $s_e \to \overline{N}_v$;
-    \item \emph{ordinary arc:} $u_e \to v_e$.
-\end{itemize}
-For every feasible cover $T$ of $B(G)$, the edges of this chain enforce:
+let $\operatorname{rest}(I)$ be the set of vertices of positive degree that are not in $I$ and not adjacent to a vertex of $I$, and let
+\[
+\operatorname{cost}(I)=\operatorname{pay}(I)+\sum_{u\in\operatorname{rest}(I)}c(u).
+\]
+
+\begin{theorem}\label{thm:basic}
+Let $F_0$ be the set of all left edges and all right edges.
 \begin{enumerate}
-    \item $u_e \in T \iff N_u \in T$,
-    \item $r_e \in T \iff N_u \notin T$,
-    \item $v_e \in T \iff \overline{N}_v \in T$,
-    \item $s_e \in T \iff \overline{N}_v \notin T$,
-    \item the ordinary arc $u_e \to v_e$ allows $N_u \in T$ and $\overline{N}_v \in T$ simultaneously, and is automatically satisfied whenever $N_u \in T$ and $\overline{N}_v \in T$ without adding any extra vertex to $T$.
+\item $F_0$ is an edge dominating set.
+\item If $M\ge 0$ and $F$ contains a border then $w(F)\ge M$.
+\item If $w(F_0)<M$ and $F$ is an edge dominating set with $w(F)\le w(F_0)$, then $F$ contains no border.
 \end{enumerate}
-Consequently, the weight contributed by the internal vertices $\{r_e, u_e, v_e, s_e\}$ is exactly
-\[
-\mathbf{1}[u_e \in T] + \mathbf{1}[v_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \in T].
-\]
+\end{theorem}
+
+\begin{proof}
+(1) The left edge $u - w_e$ of $e=(u,v)$ shares $u$ with the border $u - v$ and with itself, and the right edge $w_e - v$ shares $w_e$ with the left edge $u - w_e$ and with itself. (2) The weights are non-negative, so $w(F)$ is at least the weight $M$ of one of its edges. (3) A border in $F$ would give $w(F)\ge M>w(F_0)\ge w(F)$ by (2); $M\ge 0$ because $w(F_0)\ge 0$ and $w(F_0)<M$.
+\end{proof}
+
+\begin{theorem}\label{thm:lower}
+Let $M\ge 0$ and let $F$ be an edge dominating set that contains no border. Then there is a set $I$ of vertices of $G$ such that no edge of $G$ has both endpoints in $I$ and $w(F)\ge\operatorname{cost}(I)$.
+\end{theorem}
+
+\begin{proof}
+Let $I=I(F)$. No edge of $G$ has both endpoints in $I$ by Theorem~\ref{thm:char}(2)(a). Every edge of $F$ is a left or right edge; call the endpoint of $G$ on which it ends in $V$ its \emph{target} and the other endpoint of $e$ its \emph{partner}; the weight of the edge is $1/\deg$ of the partner, and the target and the partner are adjacent. Assign to the edges of $F$ the following roles. For an edge $e=(u,v)$ with $u\in I$ the right edge of $e$ is in $F$ by Theorem~\ref{thm:char}(2)(b), its partner is $u$, and its weight is $1/\deg(u)$; for $v\in I$ the left edge of $e$ is in $F$ by (2)(c), with partner $v$ and weight $1/\deg(v)$. These are different edges of $F$ for different pairs (edge, side). For $u\in\operatorname{rest}(I)$, the vertex $u$ is not in $I$, so $u\in V(F)$; some edge of $F$ has the target $u$, and its partner is adjacent to $u$, hence not in $I$, so this edge is none of the edges of the first kind. Its weight is $1/\deg$ of a neighbor of $u$, which is at least $c(u)$, and different vertices $u$ give different edges because the edge has the target $u$. The weights are non-negative, so $w(F)$ is at least the sum over the edges used, which is $\operatorname{pay}(I)+\sum_{u\in\operatorname{rest}(I)}c(u)$.
+\end{proof}
+
+\begin{theorem}\label{thm:upper}
+Let $M\ge 0$ and let $I$ be a set of vertices of $G$ such that no edge of $G$ has both endpoints in $I$. Then there is an edge dominating set $F$ without borders with $w(F)\le\operatorname{cost}(I)$.
+\end{theorem}
+
+\begin{proof}
+Let $F$ consist of the right edge of every edge $e=(u,v)$ with $u\in I$, the left edge of every edge $e=(u,v)$ with $v\in I$, and, for every $u\in\operatorname{rest}(I)$, an edge on which $u$ is the target whose partner is a neighbor of $u$ of largest degree, of weight $c(u)$. The weights add up to at most $\operatorname{pay}(I)+\sum_{u\in\operatorname{rest}(I)}c(u)$ since the weights are non-negative. Every vertex $u\notin I$ of positive degree is an endpoint of $F$: if $u$ is adjacent to $y\in I$, the edge of $G$ between them gives an edge of the first two kinds with target $u$; otherwise $u\in\operatorname{rest}(I)$. A border $u - v$ has an endpoint outside $I$, because no edge of $G$ has both endpoints in $I$, and this endpoint has positive degree. A left edge $u - w_e$ shares $u$ with $F$ if $u\notin I$, and shares $w_e$ with the right edge of $e$ if $u\in I$. A right edge $w_e - v$ shares $v$ with $F$ if $v\notin I$ and $w_e$ with the left edge of $e$ if $v\in I$.
+\end{proof}
+
+\begin{theorem}\label{thm:pay}
+If $G$ has no loops, then $\operatorname{pay}(I)$ is the number of vertices of $I$ of positive degree.
+\end{theorem}
+
+\begin{proof}
+A vertex $x\in I$ is the first endpoint of some edges and the second endpoint of others, and since there are no loops $\deg(x)$ is the sum of these two numbers. So $x$ contributes $\deg(x)\cdot\frac1{\deg(x)}=1$ if $\deg(x)>0$, and nothing otherwise.
+\end{proof}
+
+\section{Correctness for cubic graphs}\label{sec:cubic}
+A graph $G$ is \emph{cubic} if it has no loops, no two written edges on the same pair of vertices, and every vertex has degree $3$. Let $n$ be its number of vertices. For a vertex $x$ let $N(x)$ be the set of its three neighbors and $N[x]=N(x)\cup\{x\}$; for a set $I$ of vertices let $N(I)=\bigcup_{x\in I}N(x)$. A \emph{$2$-packing} is a set $J$ of vertices such that the sets $N[x]$, $x\in J$, are pairwise disjoint, that is, any two vertices of $J$ are at distance at least three. A $2$-packing is \emph{maximal} if no vertex can be added to it, and $\rho=\rho(G)$ is the largest size of a $2$-packing. Let $w(F_0)$ be as in Theorem~\ref{thm:basic}. Throughout this section $M\ge 0$ and $w(F_0)<M$.
+
+\begin{lemma}\label{lem:cost}
+Let $G$ be cubic and let $I$ be a set of vertices such that no edge of $G$ has both endpoints in $I$. Then $3\operatorname{cost}(I)=n+2|I|-|N(I)|$.
 \end{lemma}
 
 \begin{proof}
-To verify bipartiteness, colour every $N_x$ with $0$, and colour every $\overline{N}_x$ with $1$. Check every edge:
-\begin{itemize}
-    \item Variable arc $N_x \to \overline{N}_x$: joins colour $0$ to colour $1$.
-    \item Clause chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$: colours alternate $0 - 1 - 0 - 1 - 0 - 1$? Aligning the internal vertices so that $r_e$ has colour $1$, $u_e$ has colour $0$, $v_e$ has colour $1$, and $s_e$ has colour $0$ gives:
-    \[
-    N_u(0) - r_e(1) - u_e(0) - v_e(1) - s_e(0) - \overline{N}_v(1).
-    \]
-    Every single edge of the 5-edge chain joins a vertex of colour $0$ to a vertex of colour $1$.
-\end{itemize}
-Thus $B(G)$ is bipartite.
-
-Now let $T$ be any feasible cover of $B(G)$. For every vertex $u \in V$, the independence arc $N_u \to \overline{N}_u$ guarantees that exactly one of $N_u, \overline{N}_u$ belongs to $T$, i.e., $N_u \in T \iff \overline{N}_u \notin T$.
-
-Along the chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ of an edge $e = (u, v)$:
-\begin{itemize}
-    \item The independence arcs $N_u \to r_e$ and $r_e \to u_e$ give $N_u \in T \iff r_e \notin T \iff u_e \in T$.
-    \item The independence arcs $s_e \to \overline{N}_v$ and $v_e \to s_e$ give $s_e \in T \iff \overline{N}_v \notin T$ and $v_e \in T \iff s_e \notin T \iff \overline{N}_v \in T$.
-    \item The ordinary arc $u_e \to v_e$ requires $u_e \in T$ or $v_e \in T$. Substituting (1) and (3), this is equivalent to $N_u \in T$ or $\overline{N}_v \in T$.
-\end{itemize}
-Since $N_u, r_e, s_e, \overline{N}_v$ all carry weight $0$ and $u_e, v_e$ each carry weight $1$, the internal vertices of the chain contribute exactly $\mathbf{1}[u_e \in T] + \mathbf{1}[v_e \in T] = \mathbf{1}[N_u \in T] + \mathbf{1}[\overline{N}_v \notin T]$ to the total weight of $T$, with no slack vertices that could alter the weight count.
+Every vertex has degree $3$, so $\operatorname{pay}(I)=|I|$ by Theorem~\ref{thm:pay} and $c(u)=1/3$ for every vertex $u$. Since $I$ is independent, $I\cap N(I)=\emptyset$, and a vertex is in $\operatorname{rest}(I)$ if and only if it is outside $I\cup N(I)$. Hence $|\operatorname{rest}(I)|=n-|I|-|N(I)|$ and $\operatorname{cost}(I)=|I|+\tfrac13(n-|I|-|N(I)|)$.
 \end{proof}
 
-\section{The bipartite cover language is in P}\label{sec:bip}
-\begin{theorem}[\cite{ford1962,picard1976}; see also \cite{schrijver2003,kleinberg2005}]\label{thm:bipP}
-The bipartite cover language is solvable in polynomial time.
-\end{theorem}
+\begin{lemma}\label{lem:packing}
+Let $G$ be cubic and let $J$ be a $2$-packing. Then $J$ is independent, $3\operatorname{cost}(J)=n-|J|$ and $4|J|\le n$.
+\end{lemma}
 
 \begin{proof}
-Let $I$ be an instance with vertex weights $w\ge 0$, ordinary edges, independence edges and bound $b$. A two-colouring $c$ of the vertices with $c(x)\ne c(y)$ on every ordinary and independence edge is found, or its non-existence is detected, by a breadth-first search in polynomial time. For a selection $S$ put $z(x)=1$ if exactly one of $x\in S$ and $c(x)=1$ holds, and $z(x)=0$ otherwise; $S$ and $z$ determine each other.
+If $x,y\in J$ were adjacent then $y\in N[x]\cap N[y]$, which is excluded. The sets $N(x)$, $x\in J$, are pairwise disjoint and have three elements, so $|N(J)|=3|J|$, and Lemma~\ref{lem:cost} gives $3\operatorname{cost}(J)=n+2|J|-3|J|$. The sets $J$ and $N(J)$ are disjoint, so $4|J|\le n$.
+\end{proof}
 
-Let $ab$ be an ordinary edge with $c(a)=0$ and $c(b)=1$. Then $a\in S$ or $b\in S$ if and only if $z(a)=1$ or $z(b)=0$, that is, if and only if $z(b)=1$ implies $z(a)=1$. Let $ab$ be an independence edge with $c(a)=0$ and $c(b)=1$. Then exactly one of $a,b$ is in $S$ if and only if $z(a)=z(b)$, that is, if and only if each of $z(a)=1\Rightarrow z(b)=1$ and $z(b)=1\Rightarrow z(a)=1$ holds. Hence $S$ is feasible if and only if $z$ is the indicator of a set closed under implications computed from the edges. The weight $w(S)$ is
+\begin{lemma}\label{lem:exchange}
+Let $G$ be cubic and let $I$ be an independent set of vertices. Then there is a $2$-packing $J$ with $\operatorname{cost}(J)\le\operatorname{cost}(I)$.
+\end{lemma}
+
+\begin{proof}
+Induction on $|I|$. If $I$ is a $2$-packing, take $J=I$. Otherwise there are $x\ne y$ in $I$ and a vertex $z\in N[x]\cap N[y]$. As $I$ is independent, $z\ne x$ and $z\ne y$, so $z\in N(x)\cap N(y)$. Let $I'=I\setminus\{x\}$. A vertex of $N(I)$ is in $N(I')$ or in $N(x)$, and $z\in N(y)\subseteq N(I')$, so $N(I)\subseteq N(I')\cup(N(x)\setminus\{z\})$ and $|N(I)|\le|N(I')|+2$. By Lemma~\ref{lem:cost},
 \[
-\sum_{c(x)=0} w(x)\,z(x)+\sum_{c(x)=1} w(x)\,(1-z(x)),
+3\operatorname{cost}(I')=n+2|I|-2-|N(I')|\le n+2|I|-|N(I)|=3\operatorname{cost}(I).
 \]
-which is a constant plus a linear function of $z$ with integer coefficients. A closed set maximizing a linear function with integer coefficients, equivalently minimizing its negative, is found in polynomial time by a minimum $s$--$t$ cut \cite{ford1962,picard1976}, which a maximum-flow algorithm computes in polynomial time \cite{goldberg1988}. The instance is in the language if and only if a feasible set exists and the maximum of $w(S)$ over the feasible sets is at least $b$.
+The set $I'$ is independent and smaller than $I$, so the induction hypothesis gives a $2$-packing $J$ with $\operatorname{cost}(J)\le\operatorname{cost}(I')\le\operatorname{cost}(I)$.
 \end{proof}
 
-\section{The consequence}\label{sec:main}
-The reduction of MAX-CUT to the bipartite cover language is the following hypothesis.
-
-\begin{theorem}\label{thm:main}
-Suppose that MAX-CUT reduces in polynomial time, by a many-one reduction, to the bipartite cover language. Then $\mathrm{P}=\mathrm{NP}$.
+\begin{theorem}\label{thm:optimum}
+Let $G$ be cubic. Every edge dominating set $F$ of $H_M(G)$ has $w(F)\ge(n-\rho)/3\ge n/4$, and there is an edge dominating set $F$ without borders with $w(F)\le(n-\rho)/3$. So the minimum weight of an edge dominating set of $H_M(G)$ is $(n-\rho)/3$.
 \end{theorem}
 
 \begin{proof}
-Every language in P belongs to NP. Conversely, let $L\in\mathrm{NP}$. Since MAX-CUT is NP-complete (Theorem~\ref{thm:maxcut}, the hypothesis \texttt{SourceNPComplete}) there is a polynomial-time computable $f$ with $x\in L$ if and only if $f(x)$ is in MAX-CUT. By the hypothesis there is a polynomial-time computable $s$ with $y$ in MAX-CUT if and only if $s(y)$ is in the bipartite cover language. By Theorem~\ref{thm:bipP} there is a polynomial-time decider $d$ for the bipartite cover language. Composed with $s$ and $f$ it decides $L$, and the composition is a polynomial-time decider because the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider. Hence $L\in\mathrm{P}$. The formal verification in Prove2Me supports this claim~\cite{Vega2026PatriciaProve2Me}.
+Let $F$ be an edge dominating set without borders. Theorem~\ref{thm:lower} gives an independent set $I$ with $\operatorname{cost}(I)\le w(F)$, Lemma~\ref{lem:exchange} gives a $2$-packing $J$ with $\operatorname{cost}(J)\le\operatorname{cost}(I)$, and by Lemma~\ref{lem:packing}, $w(F)\ge(n-|J|)/3\ge(n-\rho)/3$. The set $F_0$ of Theorem~\ref{thm:basic} is an edge dominating set without borders, so $w(F_0)\ge(n-\rho)/3$. If $F$ contains a border, then $w(F)\ge M>w(F_0)\ge(n-\rho)/3$ by Theorem~\ref{thm:basic}(2). Finally $4\rho\le n$ by Lemma~\ref{lem:packing}, so $(n-\rho)/3\ge n/4$. For the upper bound let $J$ be a $2$-packing with $|J|=\rho$. Theorem~\ref{thm:upper} gives an edge dominating set without borders of weight at most $\operatorname{cost}(J)=(n-\rho)/3$.
 \end{proof}
 
-This is the main consequence.
+\begin{corollary}\label{cor:hard}
+Let $G$ be cubic and let $k$ be a rational number. Then $\rho(G)\ge k$ if and only if $H_M(G)$ has an edge dominating set of weight at most $(n-k)/3$.
+\end{corollary}
 
-\begin{theorem}\label{thm:consequence}
-$\mathrm{P}=\mathrm{NP}$.
+\begin{proof}
+If $\rho\ge k$, Theorem~\ref{thm:optimum} gives an edge dominating set of weight at most $(n-\rho)/3\le(n-k)/3$. Conversely, an edge dominating set of weight at most $(n-k)/3$ has weight at least $(n-\rho)/3$, so $\rho\ge k$.
+\end{proof}
+
+\begin{theorem}\label{thm:construct}
+Let $G$ be cubic and let $J$ be a $2$-packing. The set $F(J)$ of Theorem~\ref{thm:upper} for $I=J$ is an edge dominating set without borders with $w(F(J))\le(n-|J|)/3$.
 \end{theorem}
 
 \begin{proof}
-We establish a polynomial-time many-one reduction from MAX-CUT to the bipartite cover language, from which $\mathrm{P}=\mathrm{NP}$ follows by Theorem~\ref{thm:main}.
+Theorem~\ref{thm:upper} and Lemma~\ref{lem:packing}.
+\end{proof}
 
-Let $(G,c)$ be an instance of MAX-CUT, where $G=(V,E)$ has $m=|E|$ edges. In polynomial time we construct the bipartite cover instance $B(G)$ of Lemma~\ref{lem:gadget}, together with the weight bound $b = 2m + 2c$. By Lemma~\ref{lem:gadget}, $B(G)$ is bipartite, and for every edge $e=(u,v)\in E$ the active portion of its chain $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ carries weights $1, 1$ on $u_e, v_e$, respectively, while $N_u, r_e, s_e, \overline{N}_v$ carry weight $0$. Crucially, for each edge $e=(u, v)$ we include two symmetric copies of this gadget: one oriented as $N_u - r_e - u_e - v_e - s_e - \overline{N}_v$ (assigning $u$ to $u_e$ and $\neg v$ to $v_e$) and a second oriented as $N_v - r'_e - u'_e - v'_e - s'_e - \overline{N}_u$ (assigning $v$ to $u'_e$ and $\neg u$ to $v'_e$), so that the constraint is enforced symmetrically in both directions.
+By the proof of Theorem~\ref{thm:upper}, for a $2$-packing $J$ the set $F(J)$ consists of the right edge of every edge $e=(u,v)$ with $u\in J$, the left edge of every edge $e=(u,v)$ with $v\in J$, and, for every vertex $u$ outside $J\cup N(J)$, one edge $u-w_e$ or $w_e-v$ attached to $u$.
 
-For any feasible cover $T$ of $B(G)$, let $S = \{x\in V : N_x\in T\}$. Equivalently, we assign value $1$ to each vertex representing $N_v$ that belongs to $T$ and $0$ to the remaining vertices in $V$. The independence edges along the chain of $e=(u,v)$ enforce that $u_e\in T \iff u\in S$ and $v_e\in T \iff v \notin S$. Consequently:
-\begin{itemize}
-    \item If $u,v\in S$ or $u,v\notin S$ (exactly one endpoint is selected), the contribution of the edge $e$ is at least $1$ (from $u_e$ or either $v_e$).
-    \item If exactly one of $u,v$ is in $S$ (the edge $e$ is cut by $S$), both of $u_e, v_e$ are in $T$, which forces $N_u\in T$ and $\overline{N}_v \in T$ as well, yielding a contribution of $1+1=2$. The constraint which includes two symmetric copies in both directions enforces $2+2=4$.
-\end{itemize}
-Summing over all $m$ edges, maximizing the total weight of a feasible cover favors cutting edges (weight $2$ rather than $1$), and by Lemma~\ref{lem:gadget} every $S\subseteq V$ is realized by a feasible cover $T_S$ of weight exactly $2m + 2\mathrm{cut}(S)$, while every feasible cover $T$ inducing $S$ has weight at least $2m + 2\mathrm{cut}(S)$.
+\section{Approximation ratios}\label{sec:ratio}
+\begin{theorem}\label{thm:ratio}
+Let $G$ be cubic, let $J$ be a $2$-packing and let $c\ge1$ with $\rho\le c|J|$. Then $F(J)$ is an edge dominating set without borders and
+\[
+w(F(J))\le\frac{4-1/c}{3}\,w(F')\qquad\text{for every edge dominating set }F'\text{ of }H_M(G).
+\]
+\end{theorem}
 
-Subtracting $2m$ from the total weight and dividing by $2$ yields the cut size $\mathrm{cut}(S)$. Therefore, $B(G)$ admits a feasible cover of weight at least $2m + 2c$ if and only if $G$ admits a cut $S\subseteq V$ with $\mathrm{cut}(S) \ge c$. Since $B(G)$ is bipartite and constructible in polynomial time, MAX-CUT reduces in polynomial time to the bipartite cover language. Combining this reduction with Lemma~\ref{lem:gadget}, Theorem~\ref{thm:bipP}, and Theorem~\ref{thm:main} yields $\mathrm{P}=\mathrm{NP}$.
+\begin{proof}
+Put $a=1/c\le 1$. By Theorem~\ref{thm:construct}, $w(F(J))\le(n-|J|)/3\le(n-a\rho)/3$, and by Theorem~\ref{thm:optimum}, $w(F')\ge(n-\rho)/3$. Now
+\[
+(4-a)(n-\rho)-3(n-a\rho)=(1-a)(n-4\rho)\ge0
+\]
+because $a\le1$ and $4\rho\le n$. Hence $(n-a\rho)/3\le\frac{4-a}{3}\cdot\frac{n-\rho}{3}\le\frac{4-a}{3}w(F')$.
+\end{proof}
+
+\begin{lemma}\label{lem:maximal}
+Let $G$ be cubic and let $J$ be a maximal $2$-packing. Then $n\le10|J|$.
+\end{lemma}
+
+\begin{proof}
+For a vertex $y$ let $B(y)$ be the set of the vertices at distance at most two from $y$. It consists of $y$, its three neighbors, and for each neighbor $a$ the neighbors of $a$ other than $y$, which are two vertices; so $|B(y)|\le1+3+3\cdot2=10$. Let $v\notin J$. Since $J\cup\{v\}$ is not a $2$-packing and $J$ is, there is $y\in J$ with $N[v]\cap N[y]\ne\emptyset$, so $v\in B(y)$. Hence every vertex is in $B(y)$ for some $y\in J$, and $n\le10|J|$.
+\end{proof}
+
+\begin{corollary}\label{cor:six-fifths}
+Let $G$ be cubic and let $J$ be a maximal $2$-packing. Then $F(J)$ is an edge dominating set without borders with $w(F(J))\le\frac65 w(F')$ for every edge dominating set $F'$ of $H_M(G)$. If moreover $35\rho\le8n$, the ratio is $7/6$.
+\end{corollary}
+
+\begin{proof}
+By Theorem~\ref{thm:construct} and Lemma~\ref{lem:maximal}, $w(F(J))\le(n-|J|)/3\le\frac{9n}{30}=\frac3{10}n$, and by Theorem~\ref{thm:optimum}, $w(F')\ge n/4$. Hence $w(F(J))\le\frac65\cdot\frac n4\le\frac65w(F')$. If $35\rho\le8n$, then $7\rho-n\le\frac{3n}{5}\le6|J|$, so $6(n-|J|)\le7(n-\rho)$ and $w(F(J))\le\frac{n-|J|}{3}\le\frac76\cdot\frac{n-\rho}{3}\le\frac76w(F')$.
+\end{proof}
+
+\begin{corollary}\label{cor:fifty-two}
+Let $G$ be cubic and let $J$ be a $2$-packing with $\rho\le\frac{15}8|J|$. Then $F(J)$ is an edge dominating set without borders with $w(F(J))\le\frac{52}{45}w(F')$ for every edge dominating set $F'$ of $H_M(G)$.
+\end{corollary}
+
+\begin{proof}
+Theorem~\ref{thm:ratio} with $c=\frac{15}8$, since $(4-\frac8{15})/3=\frac{52}{45}$.
+\end{proof}
+
+\begin{corollary}\label{cor:seven-sixths}
+Let $G$ be cubic and let $J$ be a $2$-packing with $\rho\le2|J|$. Then $F(J)$ is an edge dominating set without borders with $w(F(J))\le\frac76w(F')$ for every edge dominating set $F'$ of $H_M(G)$.
+\end{corollary}
+
+\begin{proof}
+Theorem~\ref{thm:ratio} with $c=2$, since $(4-\frac12)/3=\frac76$.
+\end{proof}
+
+\section{Running time}\label{sec:time}
+Let a cubic graph $G$ be given by the lists of the three neighbors of every vertex, with every edge written once with its first endpoint. It has $n$ vertices and $3n/2$ edges.
+
+\begin{proposition}\label{prop:time}
+\begin{enumerate}
+\item $H_M(G)$ and a rational $M>w(F_0)$ are computed in time $O(n)$.
+\item A maximal $2$-packing $J$ is computed in time $O(n)$.
+\item For a $2$-packing $J$, the set $F(J)$ is computed in time $O(n)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) $H_M(G)$ has $n+3n/2$ vertices and $3\cdot3n/2$ edges, each created from an edge of $G$ in constant time, and $w(F_0)$ is a sum of $2\cdot 3n/2$ numbers $1/3$.
+
+(2) Keep a mark on every vertex, initially unmarked, and scan the vertices. When the scanned vertex $v$ is unmarked, put $v$ in $J$ and mark the vertices of $B(v)$, which are at most $10$ by the proof of Lemma~\ref{lem:maximal} and are found from the neighbor lists in constant time. A vertex is marked exactly when it is at distance at most two from a vertex of $J$. A vertex $v$ is added only if no vertex of $J$ is at distance at most two from it, so $J$ is a $2$-packing; every vertex not in $J$ was marked when it was scanned, so it is at distance at most two from a vertex of $J$ and cannot be added to $J$, which is therefore maximal. There are $n$ scans and at most $n$ additions of constant cost.
+
+(3) Scan the edges once to add the right edges and left edges at the vertices of $J$, mark the vertices of $J\cup N(J)$, and for every unmarked vertex add one edge attached to it. This takes constant time per edge and per vertex.
+\end{proof}
+
+\section{Main theorem}\label{sec:mainthm}
+\begin{theorem}[Main theorem]\label{thm:main}
+Let $G$ be a cubic graph with $n$ vertices and let $M\ge0$ with $w(F_0)<M$.
+\begin{enumerate}
+\item The minimum weight of an edge dominating set of $H_M(G)$ is $(n-\rho)/3$, which is at least $n/4$.
+\item For every $2$-packing $J$ and every $c\ge1$ with $\rho\le c|J|$, the set $F(J)$ is an edge dominating set of weight at most $\frac{4-1/c}{3}$ times the minimum.
+\item A maximal $2$-packing $J$ is computed in time $O(n)$, and $F(J)$ is then computed in time $O(n)$ and has weight at most $\frac65$ times the minimum.
+\item If $J$ is a $2$-packing with $\rho\le\frac{15}8|J|$, for example one computed by the polynomial-time $15/8$-approximation algorithm for the maximum distance-$3$ independent set problem on cubic graphs~\cite{EtoItoLiuMiyano2017}, then $F(J)$ has weight at most $\frac{52}{45}$ times the minimum, and it is computed in polynomial time. If $J$ is a $2$-packing with $\rho\le2|J|$, for example one computed by the polynomial-time $2$-approximation algorithm~\cite{EtoItoLiuMiyano2022}, the ratio is $\frac76$.
+\item Deciding whether $H_M(G)$ has an edge dominating set of weight at most a given rational number is NP-hard for cubic graphs $G$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) is Theorem~\ref{thm:optimum}. (2) is Theorem~\ref{thm:ratio}. (3) combines Proposition~\ref{prop:time} with Corollary~\ref{cor:six-fifths}. (4) is Corollaries~\ref{cor:fifty-two} and~\ref{cor:seven-sixths} together with Proposition~\ref{prop:time}(1),(3) and the cited algorithms. (5) By Corollary~\ref{cor:hard}, the maximum $2$-packing problem in cubic graphs, which is NP-hard~\cite{KongZhao2000,XiLin2024}, reduces in time $O(n)$ (Proposition~\ref{prop:time}(1)) to this problem.
 \end{proof}
 
 \section{Formal Verification in Lean 4}\label{sec:lean}
-The Lean~4 project \texttt{Patricia} formalizes Theorem~\ref{thm:main}~\cite{Vega2026Patricia}. The module \texttt{Semantics} defines graphs, cuts, cover instances, bipartite cover instances, the encodings as bit strings, the languages MAX-CUT and the bipartite cover language, and the classes P, NP and NP-complete on bit strings. The module \texttt{CitedResults} proves Theorem~\ref{thm:main}. Polynomial running time is not modelled; the following facts are explicit hypotheses in \texttt{CitedResults}, and no axioms are used.
-\begin{itemize}
-\item \texttt{SourceNPComplete}: Theorem~\ref{thm:maxcut}.
-\item \texttt{ReducesToBipCover}: a polynomial-time reduction from MAX-CUT to the bipartite cover language, the hypothesis of Theorem~\ref{thm:main}.
-\item \texttt{CompPolyTimeBool}: the composition of a polynomial-time computable map with a polynomial-time decider is a polynomial-time decider.
-\item \texttt{PSubNP}: every language in P belongs to NP.
-\item \texttt{BipCoverInP}: Theorem~\ref{thm:bipP}, the bipartite cover language is solvable in polynomial time, proved in the paper.
-\end{itemize}
+The Lean~4 project \texttt{Patricia} formalizes Theorems~\ref{thm:char}, \ref{thm:basic}, \ref{thm:lower}, \ref{thm:upper} and~\ref{thm:pay} and the results of Sections~\ref{sec:cubic} and~\ref{sec:ratio}~\cite{Vega2026Patricia,Vega2026PatriciaProve2Me}. The module \texttt{Semantics} defines the edges of the graph, the degree, the triangle graph with its edges and weights, the endpoints of an edge, the edge dominating sets and the set of endpoints of a set of edges. The module \texttt{Reduction} proves Theorem~\ref{thm:char}, the module \texttt{Cost} proves Theorems~\ref{thm:basic}, \ref{thm:lower}, \ref{thm:upper} and~\ref{thm:pay}, and the module \texttt{Cubic} proves the results for cubic graphs, where the structure \texttt{Cubic} states that the graph has no loops, no two written edges on the same pair of vertices, and all degrees equal to $3$. The modules contain no \texttt{sorry}. The running times of Proposition~\ref{prop:time} and the cited results on edge dominating sets and $2$-packings are not formalized; the cited approximation algorithms for $2$-packings enter Theorem~\ref{thm:main}(4) only through the hypotheses $\rho\le\frac{15}8|J|$ and $\rho\le2|J|$ of Corollaries~\ref{cor:fifty-two} and~\ref{cor:seven-sixths}, and the NP-hardness of the maximum $2$-packing problem enters Theorem~\ref{thm:main}(5) only as a citation.
 
 \begin{center}
-\begin{tabular}{lp{0.72\textwidth}}
+\small
+\begin{tabular}{lp{0.68\textwidth}}
 Paper & Lean declaration \\
 \hline
-Theorem~\ref{thm:main} & \texttt{Patricia.p\_eq\_np} \\
-Theorem~\ref{thm:maxcut} & \texttt{SourceNPComplete} \\
-Theorem~\ref{thm:bipP} & \texttt{BipCoverInP} \\
+Theorem~\ref{thm:char} & \texttt{Patricia.reduction\_spec} \\
+Theorem~\ref{thm:basic}(1) & \texttt{Patricia.F0\_isEDS} \\
+Theorem~\ref{thm:basic}(2) & \texttt{Patricia.border\_weight} \\
+Theorem~\ref{thm:basic}(3) & \texttt{Patricia.optimum\_borderless} \\
+Theorem~\ref{thm:lower} & \texttt{Patricia.lower\_spec} \\
+Theorem~\ref{thm:upper} & \texttt{Patricia.upper\_spec} \\
+Theorem~\ref{thm:pay} & \texttt{Patricia.pay\_eq} \\
+Lemma~\ref{lem:cost} & \texttt{Patricia.cost\_eq} \\
+Lemma~\ref{lem:packing} & \texttt{Patricia.cost\_packing}, \texttt{Patricia.four\_le}, \texttt{Patricia.packing\_indep} \\
+Lemma~\ref{lem:exchange} & \texttt{Patricia.exists\_packing\_le} \\
+Theorem~\ref{thm:optimum} & \texttt{Patricia.cubic\_optimum\_global}, \texttt{Patricia.optimum\_global\_ge} \\
+Corollary~\ref{cor:hard} & \texttt{Patricia.pack\_ge\_iff} \\
+Theorem~\ref{thm:construct} & \texttt{Patricia.eds\_of\_packing} \\
+Theorem~\ref{thm:ratio} & \texttt{Patricia.approx\_of\_ratio} \\
+Lemma~\ref{lem:maximal} & \texttt{Patricia.maximal\_card} \\
+Corollary~\ref{cor:six-fifths} & \texttt{Patricia.approx\_maximal}, \texttt{Patricia.approx\_maximal\_seven\_sixths} \\
+Corollary~\ref{cor:fifty-two} & \texttt{Patricia.approx\_fifty\_two\_forty\_fifths} \\
+Corollary~\ref{cor:seven-sixths} & \texttt{Patricia.approx\_seven\_sixths} \\
 \end{tabular}
 \end{center}
 
-\texttt{Challenge.lean} contains the definitions and the proofs, \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.p\_eq\_np} from the modules, and \texttt{comparator.json} lists it for \texttt{lake comparator}. Theorems~\ref{thm:maxcut} and~\ref{thm:bipP} are stated in \texttt{CitedResults}, the first as cited and the second as proved in the paper; Lemma~\ref{lem:gadget} is proved in the paper.
+\texttt{Challenge.lean} contains the definitions and the proofs of the modules \texttt{Semantics} and \texttt{Reduction}, and \texttt{Solution.lean} proves the public statement \texttt{Patricia.Public.reduction\_spec} from the modules; the theorems of the modules \texttt{Cost} and \texttt{Cubic} are outside the public statement.
 
-\section*{AI Provenance}
+\section{Conclusions}\label{sec:concl}
+The paper characterizes the edge dominating sets of the triangle graph $H_M(G)$ by three conditions on their endpoints, and bounds their weight from below and from above by the cost of independent sets of $G$. For cubic graphs the minimum weight is $(n-\rho)/3$, where $\rho$ is the largest size of a $2$-packing, and it is at least $n/4$. A $2$-packing $J$ with $\rho\le c|J|$ gives an edge dominating set of weight at most $(4-1/c)/3$ times the minimum; a maximal $2$-packing gives $6/5$ in linear time, the polynomial-time $2$-approximation for the maximum $2$-packing in cubic graphs gives $7/6$, and the polynomial-time $15/8$-approximation gives $52/45$. The weight results are proved in Lean~4; the running times and the cited results are not.
+
+\subsection*{AI Provenance}
 The author would like to thank Royce Ortiz for his support, which made it possible for the author to have access to the AI tool used in this work. The author used Claude Sonnet 5.5 to assist in deriving the proofs, in writing the Lean 4 formalization, and in preparing this manuscript. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the publication. This submission combines human-authored text and AI assistance.
 
 \bibliographystyle{plain}

@@ -1,7 +1,7 @@
 {
  "definition_name": "Patricia_Cited_Defs",
- "theorem_name": "Patricia.p_eq_np",
- "slug": "Patricia_p_eq_np",
+ "theorem_name": "Patricia.reduction_spec",
+ "slug": "Patricia_reduction_spec",
  "preamble": "import Mathlib\nimport Definitions.Def_Patricia_Cited_Defs\nopen Patricia",
- "formal_statement": "theorem Patricia.p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP) (hNPC : SourceNPComplete)\n    (hred : ReducesToBipCover) (hP : BipCoverInP) :\n    {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by sorry\n"
+ "formal_statement": "theorem Patricia.reduction_spec {V : Type*} {R : V → V → Prop} (F : Finset (HEdge R)) :\n    (IsEDS F ↔\n      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) ∧\n      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inr e ∈ covered F) ∧\n      (∀ e : Edge R, Sum.inr e ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F)) ∧\n    (IsEDS F →\n      (∀ e : Edge R, ¬ (Sum.inl e.1.1 ∉ covered F ∧ Sum.inl e.1.2 ∉ covered F)) ∧\n      (∀ e : Edge R, Sum.inl e.1.1 ∉ covered F → HEdge.rgt e ∈ F) ∧\n      (∀ e : Edge R, Sum.inl e.1.2 ∉ covered F → HEdge.lft e ∈ F)) := by sorry\n"
 }

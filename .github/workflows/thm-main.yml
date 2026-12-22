@@ -1,4 +1,4 @@
-name: Theorem P = NP (Prove2Me)
+name: Theorem reduction_spec (Prove2Me)
 
 on:
   workflow_dispatch:
@@ -24,9 +24,9 @@ permissions:
   contents: write
 
 env:
-  P2M_GOAL: Patricia.p_eq_np
+  P2M_GOAL: Patricia.reduction_spec
   P2M_DEF: Patricia_Cited_Defs
-  SLUG: Patricia_p_eq_np
+  SLUG: Patricia_reduction_spec
   OUT: prove2me/platform_main
 
 jobs:
@@ -91,7 +91,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$OUT/Definitions" "$OUT/Theorems" "$OUT/Solutions" "$OUT/upload_goal.json"
           if ! git diff --cached --quiet; then
-            git commit -m "Generate Prove2Me platform tree for p_eq_np [skip ci]"
+            git commit -m "Generate Prove2Me platform tree for reduction_spec [skip ci]"
             git push
           fi
       - uses: actions/upload-artifact@v4

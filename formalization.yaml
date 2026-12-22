@@ -1,7 +1,7 @@
 version: v0.8
 project:
-  name: "P = NP"
-  description: "Lean 4 and manuscript for the implication that P = NP if MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges on bipartite graphs. The NP-completeness of MAX-CUT, the polynomial-time reduction and the facts on polynomial-time computation are explicit hypotheses in Patricia/CitedResults.lean; comparator.json checks the public theorem."
+  name: "Approximating Edge Dominating Sets of Triangle Graphs of Cubic Graphs via 2-Packings"
+  description: "Lean 4 and manuscript for the triangle graph of a graph whose edges are written with a first endpoint: every edge uv becomes a triangle on u, v and a new vertex w_e. The edge dominating sets of the triangle graph are characterized by three conditions on their endpoints, and the weight of an edge dominating set is bounded by cost(I) for independent sets I. comparator.json checks the public theorem; no hypotheses and no axioms are used."
   authors:
     - name: "Frank Vega"
       orcid: "0000-0001-8210-4126"
@@ -14,11 +14,11 @@ project:
       email: "vega.frank@gmail.com"
 classification:
   arxiv: ["cs.CC"]
-  msc: ["68Q15", "68Q17", "68Q25"]
+  msc: ["68Q15", "68R10", "05C69"]
 paper: paper.tex
 lean_toolchain_file: lean-toolchain
 sources:
-  - title: "P = NP"
+  - title: "Approximating Edge Dominating Sets of Triangle Graphs of Cubic Graphs via 2-Packings"
     type: manuscript
     relationship: formalizes
     authors: ["Frank Vega"]
@@ -30,25 +30,30 @@ automation:
       notes: "Claude (Anthropic) assisted with the Lean modules, the manuscript and the repository files. The author reviewed the AI-assisted content."
 review:
   status: "self-assessed"
-  notes: "The conclusion P = NP follows from the polynomial-time reduction from MAX-CUT to bipartite unconstrained maximum-weight vertex cover with independence edges and from that problem being solvable in polynomial time, both stated as hypotheses; the second is Theorem thm:bipP of the paper."
+  notes: "The main theorem is proved in Lean without hypotheses."
 repository:
   role: substantive-development
 related_formalizations: []
 main_result:
-  name: Patricia.p_eq_np
-  paper_theorem: thm:main
-  statement: "If MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976), it reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges on bipartite graphs, and that cover problem is solvable in polynomial time, then the set of languages in P equals the set of languages in NP."
-  lean_modules: [Patricia.Semantics, Patricia.CitedResults]
-  cited_not_formalized:
-    - "NP-completeness of MAX-CUT, stated as the hypothesis Patricia.SourceNPComplete"
-    - "The polynomial-time many-one reduction from MAX-CUT to the bipartite cover language, stated as the hypothesis Patricia.ReducesToBipCover"
-    - "The closure of polynomial-time computability under composition with a decider, and the inclusion of P in NP, stated as hypotheses in Patricia/CitedResults.lean"
+  name: Patricia.reduction_spec
+  paper_theorem: thm:char
+  statement: "A set F of edges of the triangle graph is an edge dominating set if and only if every edge (u,v) has u or v among the endpoints of F, u or w_e among them, and w_e or v among them; for an edge dominating set no edge has both endpoints outside the endpoints of F, the edge w_e - v is in F when u is not an endpoint, and the edge u - w_e is in F when v is not an endpoint."
+  lean_modules: [Patricia.Semantics, Patricia.Reduction]
+  cited_not_formalized: []
 modules:
   - name: Patricia.Semantics
     path: Patricia/Semantics.lean
     status: formalized
-    notes: "Graphs, cuts, cover instances, the encodings as bit strings, the languages maxCutLang and bipCoverLang, and the classes InP, InNP, PolyTimeManyOneReduces and NPComplete on bit strings."
-  - name: Patricia.CitedResults
-    path: Patricia/CitedResults.lean
-    status: formalized_with_hypotheses
-    notes: "The cited facts as hypotheses and p_eq_np."
+    notes: "The edges, the degree, the triangle graph (edges, weights, endpoints), edge dominating sets and the set of endpoints of a set of edges."
+  - name: Patricia.Reduction
+    path: Patricia/Reduction.lean
+    status: formalized
+    notes: "isEDS_iff, free_spec and reduction_spec."
+  - name: Patricia.Cost
+    path: Patricia/Cost.lean
+    status: formalized
+    notes: "Weights of edge dominating sets: F0_isEDS, border_weight, optimum_borderless, lower_spec, upper_spec and pay_eq."
+  - name: Patricia.Cubic
+    path: Patricia/Cubic.lean
+    status: formalized
+    notes: "Cubic graphs: cost_eq, cost_packing, exists_packing_le, cubic_optimum_global, pack_ge_iff, eds_of_packing, approx_of_ratio, approx_maximal, approx_seven_sixths, approx_fifty_two_forty_fifths."

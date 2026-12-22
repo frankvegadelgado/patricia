@@ -26,5 +26,5 @@ run_cmd do
   unless bad.isEmpty do
     throwError "axiom check failed"
 
-#print axioms Patricia.p_eq_np
-#print axioms Patricia.Public.p_eq_np
+#print axioms Patricia.reduction_spec
+#print axioms Patricia.Public.reduction_spec

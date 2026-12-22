@@ -5,251 +5,179 @@ public import Mathlib
 @[expose] public section
 
 /-!
-# MAX-CUT and unconstrained maximum-weight vertex cover with independence edges on bipartite graphs
+# The triangle graph of a graph, with one vertex for every edge
 
-A graph is a list of edges between vertices, and a vertex is a bit string. An instance of MAX-CUT
-is a list of edges without loops and a number `k`. An instance of the cover problem is a list of
-vertex weights, a list of ordinary edges (at least one endpoint selected), a list of independence
-edges (exactly one endpoint selected) and a bound `k` on the total weight of the selected vertices.
+A graph on the vertices `V` is given by a relation `R`: `R u v` says that the edge `uv` is written
+with `u` first; an edge is a pair `(u, v)` with `R u v`. The degree of `u` is the number of edges
+at `u`.
+
+The triangle graph `H(G)` has the vertices `inl x` (the vertices `x` of `G`) and `inr e` (a new
+vertex `w_e` for every edge `e`). For every edge `e = (u, v)` its edges are
+
+* `border e`: the edge `u - v`, of weight `M`;
+* `lft e`: the edge `u - w_e`, of weight `1/deg v`;
+* `rgt e`: the edge `w_e - v`, of weight `1/deg u`.
+
+A set `F` of edges of `H(G)` is an edge dominating set if every edge of `H(G)` shares an endpoint
+with an edge of `F`.
 -/
 
 namespace Patricia
 
-/-- Vertices are bit strings. -/
-abbrev Variable := List Bool
+variable {V : Type*}
 
-/-- An edge between two vertices. -/
-abbrev Edge := Variable × Variable
+/-- The edges of the graph: the pairs `(u, v)` with `R u v`. -/
+abbrev Edge (R : V → V → Prop) := {p : V × V // R p.1 p.2}
 
-/-- No edge is a loop. -/
-def NoLoops (edges : List Edge) : Prop := ∀ e ∈ edges, e.1 ≠ e.2
+/-- The number of edges at `u`. -/
+def deg [Fintype V] [DecidableEq V] (R : V → V → Prop) [DecidableRel R] (u : V) : ℕ :=
+  (Finset.univ.filter (fun e : Edge R => e.1.1 = u ∨ e.1.2 = u)).card
 
-/-- The number of edges with exactly one endpoint in `S`. -/
-def cutSize (edges : List Edge) (S : Finset Variable) : Nat :=
-  (edges.filter (fun e => decide (¬ (e.1 ∈ S ↔ e.2 ∈ S)))).length
+/-- The edges of the triangle graph. -/
+inductive HEdge (R : V → V → Prop) : Type _ where
+  | border (e : Edge R) : HEdge R
+  | lft (e : Edge R) : HEdge R
+  | rgt (e : Edge R) : HEdge R
 
-/-- An instance of the cover problem. -/
-structure CoverInstance where
-  weight : List (Variable × Nat)
-  edges : List Edge
-  indep : List Edge
-  bound : Nat
+/-- The weight of an edge of the triangle graph, where `M` is the weight of the edges `border`. -/
+def HEdge.weight [Fintype V] [DecidableEq V] {R : V → V → Prop} [DecidableRel R] (M : ℚ) :
+    HEdge R → ℚ
+  | .border _ => M
+  | .lft e => 1 / (deg R e.1.2 : ℚ)
+  | .rgt e => 1 / (deg R e.1.1 : ℚ)
 
-/-- The total weight of the vertices of `S`. -/
-def CoverInstance.weightOf (I : CoverInstance) (S : Finset Variable) : Nat :=
-  ((I.weight.filter (fun p => decide (p.1 ∈ S))).map Prod.snd).sum
+/-- The endpoints of an edge of the triangle graph. -/
+def HEdge.touches {R : V → V → Prop} : HEdge R → V ⊕ Edge R → Prop
+  | .border e, x => x = Sum.inl e.1.1 ∨ x = Sum.inl e.1.2
+  | .lft e, x => x = Sum.inl e.1.1 ∨ x = Sum.inr e
+  | .rgt e, x => x = Sum.inr e ∨ x = Sum.inl e.1.2
 
-/-- `S` is a feasible selection: every ordinary edge has an endpoint in `S` and every independence
-edge has exactly one endpoint in `S`. -/
-def CoverInstance.Feasible (I : CoverInstance) (S : Finset Variable) : Prop :=
-  (∀ e ∈ I.edges, e.1 ∈ S ∨ e.2 ∈ S) ∧ (∀ e ∈ I.indep, ¬ (e.1 ∈ S ↔ e.2 ∈ S))
+/-- `F` is an edge dominating set: every edge shares an endpoint with an edge of `F`. -/
+def IsEDS {R : V → V → Prop} (F : Finset (HEdge R)) : Prop :=
+  ∀ h : HEdge R, ∃ f ∈ F, ∃ x, h.touches x ∧ f.touches x
 
-/-- The graph of the ordinary and independence edges is bipartite: some two-colouring gives
-different colours to the endpoints of every edge. -/
-def CoverInstance.Bipartite (I : CoverInstance) : Prop :=
-  ∃ colour : Variable → Bool,
-    (∀ e ∈ I.edges, colour e.1 ≠ colour e.2) ∧ (∀ e ∈ I.indep, colour e.1 ≠ colour e.2)
+/-- The vertices of the triangle graph that are endpoints of edges of `F`. -/
+def covered {R : V → V → Prop} (F : Finset (HEdge R)) : Set (V ⊕ Edge R) :=
+  {x | ∃ f ∈ F, f.touches x}
 
-/-! ### Encoding -/
-
-/-- A vertex is a sequence of pairs `1 b` for its bits followed by a terminating `0`. -/
-def encodeVar (var : Variable) : List Bool :=
-  var.flatMap (fun bit => [true, bit]) ++ [false]
-
-/-- A natural number in unary, terminated by `0`. -/
-def encodeNat (k : Nat) : List Bool := List.replicate k true ++ [false]
-
-/-- The endpoints of an edge. -/
-def edgeVars (e : Edge) : List Variable := [e.1, e.2]
-
-/-- The encoding of a MAX-CUT instance: the number `c` followed by the endpoints of the edges, each
-vertex encoded by `encodeVar`. -/
-def encodeCutInstance (edges : List Edge) (c : Nat) : List Bool :=
-  encodeNat c ++ (edges.flatMap edgeVars).flatMap encodeVar
-
-/-- The encoding of a cover instance: the bound and the three list lengths in unary, then the
-vertices of the weights (each followed by its weight as a string of ones), the edges and the
-independence edges, each vertex encoded by `encodeVar`. -/
-def encodeCover (I : CoverInstance) : List Bool :=
-  encodeNat I.bound ++ encodeNat I.weight.length ++ encodeNat I.edges.length ++
-    encodeNat I.indep.length ++
-    ((I.weight.flatMap (fun p => [p.1, List.replicate p.2 true])) ++
-      I.edges.flatMap edgeVars ++ I.indep.flatMap edgeVars).flatMap encodeVar
-
-/-- MAX-CUT: a list of edges without loops and a number `c` such that some set of vertices has at
-least `c` edges with exactly one endpoint in it. -/
-def maxCutLang : Set (List Bool) :=
-  {bits | ∃ (edges : List Edge) (c : Nat), encodeCutInstance edges c = bits ∧ NoLoops edges ∧
-    ∃ S : Finset Variable, c ≤ cutSize edges S}
-
-/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs: a cover
-instance whose graph is bipartite and for which some feasible selection has weight at least the
-bound. -/
-def bipCoverLang : Set (List Bool) :=
-  {bits | ∃ I : CoverInstance, encodeCover I = bits ∧ I.Bipartite ∧
-    ∃ S : Finset Variable, I.Feasible S ∧ I.bound ≤ I.weightOf S}
-
-/-! ### Complexity classes on bit strings -/
-
-abbrev Bits := List Bool
-
-def bitStringEncoding : Bits → List Bool := id
-
-def boolEncoding : Bool → List Bool := fun bit => [bit]
-
-def InP (language : Set Bits) : Prop :=
-  ∃ decide : Bits → Bool, (∀ input, decide input = true ↔ input ∈ language) ∧
-    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding boolEncoding decide)
-
-def pairBits (input witness : Bits) : Bits :=
-  input.flatMap (fun bit => [true, bit]) ++ [false] ++ witness
-
-def InNP (language : Set Bits) : Prop :=
-  ∃ (verifier : Set Bits) (bound : Polynomial ℕ), InP verifier ∧
-    ∀ input, input ∈ language ↔
-      ∃ witness : Bits, witness.length ≤ bound.eval input.length ∧ pairBits input witness ∈ verifier
-
-def PolyTimeManyOneReduces (source target : Set Bits) : Prop :=
-  ∃ reduce : Bits → Bits, (∀ input, input ∈ source ↔ reduce input ∈ target) ∧
-    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding reduce)
-
-def NPComplete (language : Set Bits) : Prop :=
-  InNP language ∧ ∀ source : Set Bits, InNP source → PolyTimeManyOneReduces source language
-
-/-! ### The encoding is injective -/
-
-theorem encodeNat_append_inj : ∀ {k k' : Nat} {r r' : List Bool},
-    encodeNat k ++ r = encodeNat k' ++ r' → k = k' ∧ r = r'
-  | 0, 0, r, r', h => by simpa [encodeNat] using h
-  | 0, k' + 1, r, r', h => by simp [encodeNat, List.replicate_succ] at h
-  | k + 1, 0, r, r', h => by simp [encodeNat, List.replicate_succ] at h
-  | k + 1, k' + 1, r, r', h => by
-    simp only [encodeNat, List.replicate_succ, List.cons_append, List.cons.injEq,
-      true_and] at h
-    have := encodeNat_append_inj (k := k) (k' := k') (r := r) (r' := r') (by
-      simpa [encodeNat] using h)
-    obtain ⟨h1, h2⟩ := this
-    subst h1
-    exact ⟨rfl, h2⟩
-
-theorem encodeVar_append_inj : ∀ {v v' : Variable} {r r' : List Bool},
-    encodeVar v ++ r = encodeVar v' ++ r' → v = v' ∧ r = r'
-  | [], [], r, r', h => by simpa [encodeVar] using h
-  | [], b :: t, r, r', h => by simp [encodeVar] at h
-  | b :: t, [], r, r', h => by simp [encodeVar] at h
-  | b :: t, b' :: t', r, r', h => by
-    simp only [encodeVar, List.flatMap_cons, List.cons_append, List.cons.injEq,
-      true_and] at h
-    obtain ⟨hb, h⟩ := h
-    have := encodeVar_append_inj (v := t) (v' := t') (r := r) (r' := r') (by
-      simpa [encodeVar, List.append_assoc] using h)
-    obtain ⟨h1, h2⟩ := this
-    subst hb; subst h1
-    exact ⟨rfl, h2⟩
-
-theorem one_le_encodeVar_length (v : Variable) : 1 ≤ (encodeVar v).length := by
-  simp [encodeVar]
-
-theorem flatMap_encodeVar_inj : ∀ {vs vs' : List Variable},
-    vs.flatMap encodeVar = vs'.flatMap encodeVar → vs = vs'
-  | [], [], _ => rfl
-  | [], v :: t, h => by
-    have := one_le_encodeVar_length v
-    simp at h
-    simp [encodeVar] at h
-  | v :: t, [], h => by simp [encodeVar] at h
-  | v :: t, v' :: t', h => by
-    simp only [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := encodeVar_append_inj h
-    subst h1
-    rw [flatMap_encodeVar_inj h2]
-
-theorem edgeVars_inj {e e' : Edge} (h : edgeVars e = edgeVars e') : e = e' := by
-  obtain ⟨u, v⟩ := e
-  obtain ⟨u', v'⟩ := e'
-  simp only [edgeVars, List.cons.injEq, and_true] at h
-  obtain ⟨hu, hv⟩ := h
-  subst hu; subst hv; rfl
-
-theorem flatMap_edgeVars_inj : ∀ {L L' : List Edge},
-    L.flatMap edgeVars = L'.flatMap edgeVars → L = L'
-  | [], [], _ => rfl
-  | [], t :: L', h => by simp [edgeVars] at h
-  | t :: L, [], h => by simp [edgeVars] at h
-  | t :: L, t' :: L', h => by
-    simp only [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [edgeVars])
-    rw [edgeVars_inj h1, flatMap_edgeVars_inj h2]
-
-theorem encodeCutInstance_inj {L L' : List Edge} {c c' : Nat}
-    (h : encodeCutInstance L c = encodeCutInstance L' c') : L = L' ∧ c = c' := by
-  obtain ⟨hc, he⟩ := encodeNat_append_inj h
-  exact ⟨flatMap_edgeVars_inj (flatMap_encodeVar_inj he), hc⟩
+/-- The total weight of a set of edges. -/
+def edsWeight [Fintype V] [DecidableEq V] {R : V → V → Prop} [DecidableRel R] (M : ℚ)
+    (F : Finset (HEdge R)) : ℚ :=
+  ∑ f ∈ F, f.weight M
 
 end Patricia
 
-
 /-!
-# Cited results and the main theorem
+# The edge dominating sets of the triangle graph
 
-Polynomial running time is not modelled, so the facts about Turing machines enter as explicit
-hypotheses. Nothing is assumed as an axiom.
-
-* `SourceNPComplete`: MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976).
-* `ReducesToBipCover`: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
-  independence edges on bipartite graphs.
-* `CompPolyTimeBool`: the composition of a polynomial-time computable map with a polynomial-time
-  decider is a polynomial-time decider.
-* `PSubNP`: every language in P belongs to NP.
-* `BipCoverInP`: unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable
-  in polynomial time (Theorem `thm:bipP` of the paper, by a minimum cut, Ford and Fulkerson 1962, Picard 1976).
+`reduction_spec`: a set `F` of edges of the triangle graph is an edge dominating set exactly when
+the set of endpoints of `F` contains an endpoint of every edge `u - v`, of every edge `u - w_e`
+and of every edge `w_e - v`; and then the vertices of `G` that are not endpoints of `F` form an
+independent set, and for an edge `e = (u, v)` the edge `w_e - v` is in `F` when `u` is not an
+endpoint of `F`, and the edge `u - w_e` is in `F` when `v` is not an endpoint of `F`.
 -/
 
 namespace Patricia
 
-/-- MAX-CUT is NP-complete (Garey, Johnson and Stockmeyer 1976). -/
-def SourceNPComplete : Prop := NPComplete maxCutLang
+variable {V : Type*} {R : V → V → Prop}
 
-/-- Hypothesis: MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with
-independence edges on bipartite graphs. -/
-def ReducesToBipCover : Prop := PolyTimeManyOneReduces maxCutLang bipCoverLang
-
-/-- Composition of a polynomial-time map with a polynomial-time decider. -/
-def CompPolyTimeBool : Prop :=
-  ∀ (f : Bits → Bits) (g : Bits → Bool),
-    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding bitStringEncoding f) →
-    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding boolEncoding g) →
-    Nonempty (Turing.TM2ComputableInPolyTime bitStringEncoding boolEncoding (g ∘ f))
-
-/-- Every language in P belongs to NP. -/
-def PSubNP : Prop := ∀ language : Set Bits, InP language → InNP language
-
-/-- Unconstrained maximum-weight vertex cover with independence edges on bipartite graphs is solvable in
-polynomial time. -/
-def BipCoverInP : Prop := InP bipCoverLang
-
-/-- If MAX-CUT reduces in polynomial time to unconstrained maximum-weight vertex cover with independence edges
-on bipartite graphs, and that problem is solvable in polynomial time, then P = NP. -/
-theorem p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP) (hNPC : SourceNPComplete)
-    (hred : ReducesToBipCover) (hP : BipCoverInP) :
-    {language : Set Bits | InP language} = {language : Set Bits | InNP language} := by
-  ext L
+theorem isEDS_iff (F : Finset (HEdge R)) :
+    IsEDS F ↔
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inr e ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inr e ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) := by
   constructor
-  · exact hsub L
-  · intro hL
-    obtain ⟨r, hr, hrp⟩ := hNPC.2 L hL
-    obtain ⟨s, hs, hsp⟩ := hred
-    obtain ⟨d, hd, hdp⟩ := hP
-    exact ⟨(d ∘ s) ∘ r, fun i => (hd (s (r i))).trans ((hs (r i)).symm.trans (hr i).symm),
-      hc r (d ∘ s) hrp (hc s d hsp hdp)⟩
+  · intro hF
+    refine ⟨?_, ?_, ?_⟩
+    · intro e
+      obtain ⟨f, hf, x, hx, hfx⟩ := hF (HEdge.border e)
+      rcases hx with rfl | rfl
+      · exact Or.inl ⟨f, hf, hfx⟩
+      · exact Or.inr ⟨f, hf, hfx⟩
+    · intro e
+      obtain ⟨f, hf, x, hx, hfx⟩ := hF (HEdge.lft e)
+      rcases hx with rfl | rfl
+      · exact Or.inl ⟨f, hf, hfx⟩
+      · exact Or.inr ⟨f, hf, hfx⟩
+    · intro e
+      obtain ⟨f, hf, x, hx, hfx⟩ := hF (HEdge.rgt e)
+      rcases hx with rfl | rfl
+      · exact Or.inl ⟨f, hf, hfx⟩
+      · exact Or.inr ⟨f, hf, hfx⟩
+  · rintro ⟨h1, h2, h3⟩ h
+    cases h with
+    | border e =>
+      rcases h1 e with ⟨f, hf, hfx⟩ | ⟨f, hf, hfx⟩
+      · exact ⟨f, hf, _, Or.inl rfl, hfx⟩
+      · exact ⟨f, hf, _, Or.inr rfl, hfx⟩
+    | lft e =>
+      rcases h2 e with ⟨f, hf, hfx⟩ | ⟨f, hf, hfx⟩
+      · exact ⟨f, hf, _, Or.inl rfl, hfx⟩
+      · exact ⟨f, hf, _, Or.inr rfl, hfx⟩
+    | rgt e =>
+      rcases h3 e with ⟨f, hf, hfx⟩ | ⟨f, hf, hfx⟩
+      · exact ⟨f, hf, _, Or.inl rfl, hfx⟩
+      · exact ⟨f, hf, _, Or.inr rfl, hfx⟩
+
+theorem free_spec {F : Finset (HEdge R)} (hF : IsEDS F) :
+    (∀ e : Edge R, ¬ (Sum.inl e.1.1 ∉ covered F ∧ Sum.inl e.1.2 ∉ covered F)) ∧
+    (∀ e : Edge R, Sum.inl e.1.1 ∉ covered F → HEdge.rgt e ∈ F) ∧
+    (∀ e : Edge R, Sum.inl e.1.2 ∉ covered F → HEdge.lft e ∈ F) := by
+  obtain ⟨h1, h2, h3⟩ := (isEDS_iff F).1 hF
+  refine ⟨?_, ?_, ?_⟩
+  · rintro e ⟨ha, hb⟩
+    exact (h1 e).elim ha hb
+  · intro e hu
+    have hr : Sum.inr e ∈ covered F := (h2 e).resolve_left hu
+    obtain ⟨f, hf, hft⟩ := hr
+    cases f with
+    | border e' => simp [HEdge.touches] at hft
+    | lft e' =>
+      simp only [HEdge.touches, reduceCtorEq, Sum.inr.injEq, false_or] at hft
+      subst hft
+      exact absurd ⟨_, hf, Or.inl rfl⟩ hu
+    | rgt e' =>
+      simp only [HEdge.touches, reduceCtorEq, Sum.inr.injEq, or_false] at hft
+      subst hft
+      exact hf
+  · intro e hv
+    have hr : Sum.inr e ∈ covered F := (h3 e).resolve_right hv
+    obtain ⟨f, hf, hft⟩ := hr
+    cases f with
+    | border e' => simp [HEdge.touches] at hft
+    | lft e' =>
+      simp only [HEdge.touches, reduceCtorEq, Sum.inr.injEq, false_or] at hft
+      subst hft
+      exact hf
+    | rgt e' =>
+      simp only [HEdge.touches, reduceCtorEq, Sum.inr.injEq, or_false] at hft
+      subst hft
+      exact absurd ⟨_, hf, Or.inr rfl⟩ hv
+
+theorem reduction_spec (F : Finset (HEdge R)) :
+    (IsEDS F ↔
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inr e ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inr e ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F)) ∧
+    (IsEDS F →
+      (∀ e : Edge R, ¬ (Sum.inl e.1.1 ∉ covered F ∧ Sum.inl e.1.2 ∉ covered F)) ∧
+      (∀ e : Edge R, Sum.inl e.1.1 ∉ covered F → HEdge.rgt e ∈ F) ∧
+      (∀ e : Edge R, Sum.inl e.1.2 ∉ covered F → HEdge.lft e ∈ F)) :=
+  ⟨isEDS_iff F, free_spec⟩
 
 end Patricia
 
 namespace Patricia.Public
 
-theorem p_eq_np (hc : CompPolyTimeBool) (hsub : PSubNP) (hNPC : SourceNPComplete)
-    (hred : ReducesToBipCover) (hP : BipCoverInP) :
-    {language : Set Bits | InP language} = {language : Set Bits | InNP language} :=
-  Patricia.p_eq_np hc hsub hNPC hred hP
+theorem reduction_spec {V : Type*} {R : V → V → Prop} (F : Finset (HEdge R)) :
+    (IsEDS F ↔
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inr e ∈ covered F) ∧
+      (∀ e : Edge R, Sum.inr e ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F)) ∧
+    (IsEDS F →
+      (∀ e : Edge R, ¬ (Sum.inl e.1.1 ∉ covered F ∧ Sum.inl e.1.2 ∉ covered F)) ∧
+      (∀ e : Edge R, Sum.inl e.1.1 ∉ covered F → HEdge.rgt e ∈ F) ∧
+      (∀ e : Edge R, Sum.inl e.1.2 ∉ covered F → HEdge.lft e ∈ F)) :=
+  Patricia.reduction_spec F
 
 end Patricia.Public
