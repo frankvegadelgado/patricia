@@ -91,7 +91,7 @@ theorem free_spec {F : Finset (HEdge R)} (hF : IsEDS F) :
       subst hft
       exact absurd ⟨_, hf, Or.inr rfl⟩ hv
 
-theorem reduction_spec (F : Finset (HEdge R)) :
+theorem reduction_spec {V : Type*} {R : V → V → Prop} (F : Finset (HEdge R)) :
     (IsEDS F ↔
       (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inl e.1.2 ∈ covered F) ∧
       (∀ e : Edge R, Sum.inl e.1.1 ∈ covered F ∨ Sum.inr e ∈ covered F) ∧
